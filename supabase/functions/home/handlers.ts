@@ -1,7 +1,7 @@
 // апдейты телеграма: команды, кнопки, добавление бота в группу
 import * as D from "./db.ts";
 import type { Member } from "./db.ts";
-import { answer, b, edit, editKeyboard, esc, Keyboard, send, tg } from "./telegram.ts";
+import { answer, b, edit, editKeyboard, esc, Keyboard, send, setIcons, tg } from "./telegram.ts";
 import { T } from "./texts.ts";
 import * as B from "./bills.ts";
 import { addDays, cents, daysBetween, localDate, parseAmount, parseDate } from "./money.ts";
@@ -11,6 +11,7 @@ type Any = any;
 
 export async function handleUpdate(update: Any) {
   try {
+    setIcons(await D.icons().catch(() => ({})));
     if (update.my_chat_member) return await onMyChatMember(update.my_chat_member);
     if (update.callback_query) return await onCallback(update.callback_query);
     if (update.message) return await onMessage(update.message);
@@ -57,6 +58,11 @@ async function onMessage(msg: Any) {
   }
 
   const text: string = msg.text ?? "";
+  // ждем премиум-эмодзи для кнопки (только в личке у хозяйки)
+  if (!isGroup(chat) && from?.id === D.OWNER_ID && !text.startsWith("/")) {
+    const key = await D.getSetting("icon_wait");
+    if (key) return saveIcon(chat.id, key, msg);
+  }
   if (!text.startsWith("/") || !from) return;
   const [head, ...args] = text.trim().split(/\s+/);
   const cmd = head.slice(1).split("@")[0].toLowerCase();
@@ -85,7 +91,31 @@ async function onMessage(msg: Any) {
     case "name": return rename(chat.id, me, args, from);
     case "add": return me.role === "owner" ? add(chat.id, args) : send(chat.id, T.ownerOnlyCmd);
     case "away": return away(chat.id, me, args);
+    case "icons":
+      if (me.role !== "owner") return send(chat.id, T.ownerOnlyCmd);
+      if (isGroup(chat)) return send(chat.id, T.iconsOnlyPrivate);
+      await D.deleteSetting("icon_wait");
+      return iconsMenu(chat.id);
   }
+}
+
+// ---------- /icons: премиум-эмодзи на кнопках
+
+const ICON_KEYS = [{ key: "paid", label: T.btnPaid }, { key: "sent", label: T.btnSent }];
+
+function iconsMenu(chat: number, head?: string) {
+  const k: Keyboard = [ICON_KEYS.map((x) => b(x.label, `ic:${x.key}`, x.key)), [b(T.iconsResetBtn, "ic:reset")]];
+  return send(chat, head ? `${head}\n\n${T.iconsIntro}` : T.iconsIntro, k);
+}
+
+async function saveIcon(chat: number, key: string, msg: Any) {
+  const label = ICON_KEYS.find((x) => x.key === key)?.label ?? key;
+  const ent = (msg.entities ?? []).find((e: Any) => e.type === "custom_emoji");
+  if (!ent) return send(chat, T.iconNotCustom);
+  await D.setSetting(`icon:${key}`, ent.custom_emoji_id);
+  await D.deleteSetting("icon_wait");
+  setIcons(await D.icons());
+  return iconsMenu(chat, T.iconSaved(label));
 }
 
 // ---------- /setup и /join
@@ -283,6 +313,19 @@ async function onCallback(cb: Any) {
     const label = T.historyLabel(id);
     const since = id === "all" ? "1900-01-01" : addDays(localDate(), -Math.round(Number(id) * 30.44));
     return edit(chat, mid, historyText(await D.billsSince(since), label), undefined, false);
+  }
+
+  if (cmd === "ic") {
+    if (from !== D.OWNER_ID) return answer(cb.id, T.ownerOnlyCmd);
+    await answer(cb.id);
+    if (id === "reset") {
+      for (const x of ICON_KEYS) await D.deleteSetting(`icon:${x.key}`);
+      await D.deleteSetting("icon_wait");
+      setIcons({});
+      return iconsMenu(chat, T.iconsReset);
+    }
+    await D.setSetting("icon_wait", id);
+    return send(chat, T.iconAsk(ICON_KEYS.find((x) => x.key === id)?.label ?? id));
   }
 
   if (cmd === "ab") {

@@ -56,6 +56,16 @@ export async function setSetting(key: string, value: string) {
   check(await db.from("home_settings").upsert({ key, value }));
 }
 
+export async function deleteSetting(key: string) {
+  check(await db.from("home_settings").delete().eq("key", key));
+}
+
+// премиум-эмодзи на кнопках хранятся в home_settings как icon:<key>
+export async function icons(): Promise<Record<string, string>> {
+  const rows = check(await db.from("home_settings").select("key, value").like("key", "icon:%")) ?? [];
+  return Object.fromEntries(rows.map((r: { key: string; value: string }) => [r.key.slice(5), r.value]));
+}
+
 export async function groupId(): Promise<number | null> {
   const v = await getSetting("group_chat_id");
   return v ? Number(v) : null;

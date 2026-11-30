@@ -40,6 +40,7 @@ export const T = {
     "/away 10.11 24.11: отметить поездку (день отъезда и день возвращения)\n" +
     "/add EAC 62.40 12.12: добавить bill вручную\n" +
     "/name алиса: как тебя называть\n" +
+    "/icons: премиум-эмодзи на кнопках (в личке, для хозяйки)\n" +
     "/setup: запомнить группу (пишет хозяйка в группе)\n" +
     "/join: для flatmate, чтобы присоединиться (в группе, один раз)",
 
@@ -80,21 +81,21 @@ export const T = {
   awayNote: (name: string, k: number) => `${n(gen(name))} не было ${days(k)}`,
   bigger: (pct: number, avg: number) => `<i>это на ${pct}% больше обычного, в среднем ${eur(avg)}</i>`,
   driveLink: (url: string) => `<a href="${esc(url)}">файл на drive</a>`,
-  statusPaid: (d: string) => `оплачено ${dm(d)}`,
-  statusDebited: (d: string) => `списано ${dm(d)}`,
+  statusPaid: (d: string) => `✨ оплачено ${dm(d)}`,
+  statusDebited: (d: string) => `✨ списано ${dm(d)}`,
 
   // кнопки
-  btnPaid: "💳 оплатила",
-  btnPaidOf: (p: string) => `💳 оплатила ${p}`,
-  btnSent: "💸 перевела",
-  btnSentOf: (p: string) => `💸 перевела ${p}`,
+  btnPaid: "оплатила",
+  btnPaidOf: (p: string) => `оплатила ${p}`,
+  btnSent: "перевела",
+  btnSentOf: (p: string) => `перевела ${p}`,
 
   // шаги после кнопок
   ownerPaid: (owner: string, provider: string, fm: string, sum: number, approx = false) =>
     `${n(owner)} оплатила ${n(provider)}. ${n(fm)}, с тебя ${amt(sum, approx)}`,
   debited: (provider: string, fm: string, sum: number, approx = false) =>
     `${n(provider)} списался автоматически. ${n(fm)}, с тебя ${amt(sum, approx)}`,
-  fmSentMark: (fm: string) => `${n(fm)} перевела`,
+  fmSentMark: (fm: string) => `✨ ${n(fm)} перевела`,
 
   // напоминания
   remindPayHead: (owner: string) => `<b>${n(owner)}, пора оплатить</b>`,
@@ -159,6 +160,15 @@ export const T = {
   // /name
   nameUsage: "так: /name алиса. имя лучше по-русски, тогда я правильно его склоняю.",
   nameDone: (name: string) => `оки, буду звать тебя ${n(name)}`,
+
+  // /icons: премиум-эмодзи на кнопках
+  iconsIntro: "иконки на кнопках. нажми на кнопку и пришли один премиум-эмодзи, он встанет на нее.",
+  iconsOnlyPrivate: "иконки настраиваются в личке со мной: в группе я не вижу обычные сообщения.",
+  iconAsk: (label: string) => `пришли премиум-эмодзи для кнопки «${label}»`,
+  iconNotCustom: "это не премиум-эмодзи. пришли эмодзи из премиум-набора или напиши /icons, чтобы выйти.",
+  iconSaved: (label: string) => `встала на «${label}»`,
+  iconsReset: "убрала все иконки",
+  iconsResetBtn: "убрать все",
 };
 
 export const COMMANDS = [
@@ -168,5 +178,6 @@ export const COMMANDS = [
   { command: "history", description: "суммы по счетам" },
   { command: "add", description: "добавить bill вручную" },
   { command: "name", description: "как тебя называть" },
+  { command: "icons", description: "премиум-эмодзи на кнопках" },
   { command: "help", description: "что я умею :)" },
 ];

@@ -66,7 +66,7 @@ export async function billText(bill: Bill, p: People): Promise<string> {
 }
 
 const billKeyboard = (bill: Bill): Keyboard | undefined =>
-  bill.status === "new" && !bill.is_direct_debit ? [[b(T.btnPaid, `paid:${bill.id}`)]] : undefined;
+  bill.status === "new" && !bill.is_direct_debit ? [[b(T.btnPaid, `paid:${bill.id}`, "paid")]] : undefined;
 
 // заводим долю соседки и, если группа известна, пишем в неё. pdf прикладываем к сообщению
 export async function publish(bill: Bill, pdf?: { bytes: Uint8Array; name: string }): Promise<boolean> {
@@ -120,7 +120,7 @@ export async function markPaid(bill: Bill, auto: boolean) {
   const text = auto
     ? T.debited(bill.provider, p.flatmate.name, share.amount_eur, ap)
     : T.ownerPaid(p.owner.name, bill.provider, p.flatmate.name, share.amount_eur, ap);
-  await send(group, text, [[b(T.btnSent, `sent:${bill.id}`)]]);
+  await send(group, text, [[b(T.btnSent, `sent:${bill.id}`, "sent")]]);
 }
 
 // соседка перевела: на этом счет закрыт, подтверждать никто ничего не должен

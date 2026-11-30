@@ -1,13 +1,14 @@
 // утренний обход: автосписания, напоминания алисе об оплате и соседке о переводе
 import * as D from "./db.ts";
 import * as B from "./bills.ts";
-import { b, Keyboard, send } from "./telegram.ts";
+import { b, Keyboard, send, setIcons } from "./telegram.ts";
 import { addDays, cents, daysBetween, localDate } from "./money.ts";
 import { T } from "./texts.ts";
 
 export async function daily(today = localDate()): Promise<Record<string, number>> {
   const group = await D.groupId();
   if (!group) return { skipped: 1 };
+  setIcons(await D.icons().catch(() => ({})));
   await B.publishPending();
   const p = await B.people();
 
@@ -30,7 +31,7 @@ export async function daily(today = localDate()): Promise<Record<string, number>
   });
   if (toPay.length) {
     const lines = toPay.map((x) => T.remindPayLine(x.provider, x.amount_eur, daysBetween(today, x.due_date), x.due_date));
-    const k: Keyboard = toPay.map((x) => [b(toPay.length > 1 ? T.btnPaidOf(x.provider) : T.btnPaid, `paid:${x.id}`)]);
+    const k: Keyboard = toPay.map((x) => [b(toPay.length > 1 ? T.btnPaidOf(x.provider) : T.btnPaid, `paid:${x.id}`, "paid")]);
     await send(group, [T.remindPayHead(p.owner.name), ...lines].join("\n"), k);
   }
 
@@ -51,7 +52,7 @@ export async function daily(today = localDate()): Promise<Record<string, number>
       if (due.length > 1) lines.push(T.total(cents(due.reduce((a, s) => a + s.amount_eur, 0)), due.some(ap)));
       const k: Keyboard = due.map((s) => {
         const prov = byId.get(s.bill_id)!.provider;
-        return [b(due.length > 1 ? T.btnSentOf(prov) : T.btnSent, `sent:${s.bill_id}`)];
+        return [b(due.length > 1 ? T.btnSentOf(prov) : T.btnSent, `sent:${s.bill_id}`, "sent")];
       });
       await send(group, [T.remindSendHead(p.flatmate.name, p.owner.name), ...lines].join("\n"), k);
       for (const s of due) await D.updateShare(s.id, { last_reminded_on: today });
