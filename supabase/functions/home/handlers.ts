@@ -315,5 +315,3 @@ async function dropButton(cb: Any) {
   const rest = old.filter((row) => !row.some((x) => x.callback_data === cb.data));
   await editKeyboard(cb.message.chat.id, cb.message.message_id, rest).catch(() => {});
 }
-
-
