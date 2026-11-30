@@ -52,7 +52,7 @@ export const T = {
   joinNoGroup: "сначала хозяйка пишет /setup.",
   joinOwner: "ты уже хозяйка.",
   joinTaken: (fm: string) => `flatmate уже есть: ${n(fm)}.`,
-  joinDone: (name: string) => `${n(name)}, добро пожаловать :)`,
+  joinDone: (name: string) => `${n(name)}, добро пожаловать :)\nкак тебя называть? напиши /name и имя, например /name ариша`,
   notMember: "ты не в списке. flatmate нужно один раз написать /join.",
   noGroupForBill: (provider: string) =>
     `пришел счет ${n(provider)}, сохранила, но группа не настроена. напиши /setup в группе, и я его туда пришлю.`,
