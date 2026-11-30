@@ -102,7 +102,7 @@ async function setup(msg: Any) {
 async function join(msg: Any) {
   if (msg.from.id === D.OWNER_ID) return send(msg.chat.id, T.joinOwner);
   const fm = await D.flatmate();
-  if (fm) return send(msg.chat.id, fm.telegram_id === msg.from.id ? T.joinDone(fm.name, fm.share) : T.joinTaken(fm.name));
+  if (fm) return send(msg.chat.id, fm.telegram_id === msg.from.id ? T.joinDone(fm.name) : T.joinTaken(fm.name));
   const name = nameOf(msg.from);
   await D.addMember({ telegram_id: msg.from.id, name, role: "flatmate" });
   // доли по счетам, которые пришли до неё
@@ -113,7 +113,7 @@ async function join(msg: Any) {
     await D.updateBill(bill.id, { split_note: s.note });
     await B.refresh(bill.id);
   }
-  await send(msg.chat.id, T.joinDone(name, 0.5));
+  await send(msg.chat.id, T.joinDone(name));
 }
 
 const nameOf = (from: Any) => String(from.first_name ?? "").trim().toLowerCase() || "без имени";
@@ -128,7 +128,6 @@ async function bills(chat: number) {
   for (const bill of open) {
     const share = p.flatmate ? await D.shareOf(bill.id, p.flatmate.telegram_id) : null;
     if (bill.status === "new") out.push(T.billLineNew(bill.provider, bill.amount_eur, bill.due_date, bill.is_direct_debit));
-    else if (share?.status === "reported") out.push(T.billLineReported(bill.provider, p.flatmate!.name, p.owner.name));
     else out.push(T.billLinePaid(bill.provider, p.flatmate?.name ?? "соседки", share?.amount_eur ?? 0));
   }
   return send(chat, out.join("\n"));
@@ -139,13 +138,13 @@ async function debt(chat: number) {
   if (!p.flatmate) return send(chat, T.noDebt("соседка"));
   const open = await D.openBills();
   const byId = new Map(open.map((x) => [x.id, x]));
-  const shares = (await D.shares(p.flatmate.telegram_id, ["pending", "reported"])).filter((s) => byId.has(s.bill_id));
+  const shares = (await D.shares(p.flatmate.telegram_id, ["pending"])).filter((s) => byId.has(s.bill_id));
   const owed = shares.filter((s) => byId.get(s.bill_id)!.status === "paid");
   const upcoming = shares.filter((s) => byId.get(s.bill_id)!.status === "new");
   const out: string[] = [];
   if (owed.length) {
     out.push(T.debtHead(p.flatmate.name, cents(owed.reduce((a, s) => a + s.amount_eur, 0))));
-    for (const s of owed) out.push(T.debtLine(byId.get(s.bill_id)!.provider, s.amount_eur, s.status === "reported"));
+    for (const s of owed) out.push(T.debtLine(byId.get(s.bill_id)!.provider, s.amount_eur));
   } else out.push(T.noDebt(p.flatmate.name));
   if (upcoming.length) {
     out.push("", T.upcomingHead);
@@ -312,21 +311,13 @@ async function onCallback(cb: Any) {
       if (from !== p.flatmate?.telegram_id) return fmOnly();
       if (share?.status !== "pending") { await answer(cb.id, T.already); return dropButton(cb); }
       await answer(cb.id);
-      await dropButton(cb);
+      const rows: Keyboard = cb.message?.reply_markup?.inline_keyboard ?? [];
+      if (rows.length <= 1 && cb.message?.text) {
+        // в сообщении «алиса оплатила…» одна кнопка: дописываем отметку и убираем кнопку
+        await edit(chat, mid, `${esc(cb.message.text)}\n${T.fmSentMark(p.flatmate!.name)}`, undefined, false)
+          .catch(() => dropButton(cb));
+      } else await dropButton(cb);
       return B.markSent(bill);
-    }
-    case "got":
-    case "nope": {
-      if (from !== D.OWNER_ID) return ownerOnly();
-      if (share?.status !== "reported") { await answer(cb.id, T.already); return dropButton(cb); }
-      await answer(cb.id);
-      if (cmd === "got") {
-        // в сообщении «перевела» дописываем «получила» и убираем кнопки
-        await edit(chat, mid, `${esc(cb.message.text ?? "")}\n${T.ownerGot(p.owner.name)}`, undefined, false).catch(() => dropButton(cb));
-        return B.markGot(bill);
-      }
-      await dropButton(cb);
-      return B.markNope(bill);
     }
   }
   return answer(cb.id);

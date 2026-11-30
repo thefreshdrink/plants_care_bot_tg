@@ -49,51 +49,49 @@ export const T = {
   joinNoGroup: "сначала хозяйка пишет /setup.",
   joinOwner: "ты уже хозяйка.",
   joinTaken: (fm: string) => `соседка уже есть: ${n(fm)}.`,
-  joinDone: (name: string, share: number) => `${n(name)}, добро пожаловать. твоя доля в общих счетах: ${Math.round(share * 100)}%.`,
+  joinDone: (name: string) => `${n(name)}, добро пожаловать :)`,
   notMember: "ты не в списке. соседке нужно один раз написать /join.",
   noGroupForBill: (provider: string) =>
     `пришел счет ${n(provider)}, сохранила, но группа не настроена. напиши /setup в группе, и я его туда пришлю.`,
 
   // разбор писем
   // тема письма ссылкой на само письмо: так номер в теме не превращается в «позвонить»
+  noWifi: (amount: number, due: string, url: string) =>
+    `в <a href="${esc(url)}">счете cablenet</a> не нашла строку wi-fi, поэтому делить его не стала. ` +
+    `добавь вручную: /add Cablenet ${amount.toFixed(2)} ${dm(due)} <i>сумма за wi-fi</i>`,
   unparsed: (from: string, subject: string, url: string) =>
     `не смогла разобрать письмо от ${n(from)}: <a href="${esc(url)}">${n(subject)}</a>`,
 
   // сообщение о счете
   billTitle: (provider: string, from: string | null, to: string | null) =>
-    `<b>пришел счет ${n(provider)}${from && to ? ` за ${period(from, to)}` : ""}</b>`,
-  billTotal: (amount: number) => `общая сумма ${eur(amount)}`,
-  billWifi: (sum: number) => `wi-fi ${eur(sum)}`,
-  billEach: (each: number) => `с каждой по ${eur(each)}`,
+    `пришел счет <b>${n(provider)}</b>${from && to ? ` за ${period(from, to)}` : ""}`,
+  billTotal: (amount: number) => `общая сумма <i>${eur(amount)}</i>`,
+  billWifi: (sum: number) => `wi-fi <i>${eur(sum)}</i>`,
+  billEach: (each: number) => `с каждой по <i>${eur(each)}</i>`,
   billUneven: (owner: string, ownerSum: number, fm: string, fmSum: number) =>
-    `${n(owner)} ${eur(ownerSum)}, ${n(fm)} ${eur(fmSum)}`,
+    `${n(owner)} <i>${eur(ownerSum)}</i>, ${n(fm)} <i>${eur(fmSum)}</i>`,
   billDue: (due: string) => `срок оплаты до ${dm(due)}`,
   billDebit: (due: string) => `спишется автоматически ${dm(due)}`,
   dueGuessed: "(срок не нашла в счете, проверь)",
-  noInternetLine: "(не нашла в счете строку wi-fi, делю весь счет, проверь)",
   awayNote: (name: string, k: number) => `${n(gen(name))} не было ${days(k)}`,
-  bigger: (pct: number, avg: number) => `это на ${pct}% больше обычного (в среднем ${eur(avg)})`,
+  bigger: (pct: number, avg: number) => `<i>это на ${pct}% больше обычного, в среднем ${eur(avg)}</i>`,
   driveLink: (url: string) => `<a href="${esc(url)}">файл на drive</a>`,
-  statusPaid: (d: string) => `оплачено ${dm(d)}`,
-  statusDebited: (d: string) => `списано ${dm(d)}`,
-  statusSettled: "закрыт",
+  statusPaid: (d: string) => `💳 оплачено ${dm(d)}`,
+  statusDebited: (d: string) => `💳 списано ${dm(d)}`,
+  statusSettled: "✅ все закрыто",
 
   // кнопки
-  btnPaid: "оплатила",
-  btnPaidOf: (p: string) => `оплатила ${p}`,
-  btnSent: "перевела",
-  btnSentOf: (p: string) => `перевела ${p}`,
-  btnGot: "получила",
-  btnNope: "не пришло",
+  btnPaid: "💳 оплатила",
+  btnPaidOf: (p: string) => `💳 оплатила ${p}`,
+  btnSent: "💸 перевела",
+  btnSentOf: (p: string) => `💸 перевела ${p}`,
 
   // шаги после кнопок
   ownerPaid: (owner: string, provider: string, fm: string, sum: number) =>
     `${n(owner)} оплатила ${n(provider)}. ${n(fm)}, с тебя ${eur(sum)}`,
   debited: (provider: string, fm: string, sum: number) =>
     `${n(provider)} списался автоматически. ${n(fm)}, с тебя ${eur(sum)}`,
-  fmSent: (fm: string, sum: number, provider: string) => `${n(fm)} перевела ${eur(sum)} за ${n(provider)}`,
-  ownerGot: (owner: string) => `${n(owner)} получила`,
-  ownerNope: (owner: string, fm: string) => `${n(owner)} пишет, что перевод не пришел. ${n(fm)}, проверь и нажми, когда переведешь`,
+  fmSentMark: (fm: string) => `✅ ${n(fm)} перевела`,
 
   // напоминания
   remindPayHead: (owner: string) => `<b>${n(owner)}, пора оплатить</b>`,
@@ -110,12 +108,11 @@ export const T = {
   billLineNew: (p: string, sum: number, due: string, dd: boolean) =>
     `${n(p)} ${eur(sum)}: ${dd ? "спишется" : "оплатить до"} ${dm(due)}`,
   billLinePaid: (p: string, fm: string, sum: number) => `${n(p)}: оплачен, ждем перевод от ${n(gen(fm))}, ${eur(sum)}`,
-  billLineReported: (p: string, fm: string, owner: string) => `${n(p)}: ${n(fm)} перевела, ${n(owner)} проверяет`,
 
   // /debt
   noDebt: (fm: string) => `${n(fm)} сейчас ничего не должна.`,
   debtHead: (fm: string, sum: number) => `<b>${n(fm)} должна ${eur(sum)}</b>`,
-  debtLine: (p: string, sum: number, reported: boolean) => `${n(p)} ${eur(sum)}${reported ? " (перевела, ждет подтверждения)" : ""}`,
+  debtLine: (p: string, sum: number) => `${n(p)} ${eur(sum)}`,
   upcomingHead: "еще не оплачены:",
   upcomingLine: (p: string, fmSum: number) => `${n(p)}, доля ${eur(fmSum)}`,
 
@@ -157,7 +154,7 @@ export const T = {
 
   // /name
   nameUsage: "так: /name алиса. имя лучше по-русски, тогда я правильно его склоняю.",
-  nameDone: (name: string) => `хорошо, буду звать тебя ${n(name)}.`,
+  nameDone: (name: string) => `оки, буду звать тебя ${n(name)}`,
 };
 
 export const COMMANDS = [

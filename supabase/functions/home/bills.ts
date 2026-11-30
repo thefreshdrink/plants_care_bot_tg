@@ -43,14 +43,15 @@ export async function billText(bill: Bill, p: People): Promise<string> {
 
   const out = [T.billTitle(bill.provider, bill.period_start, bill.period_end), T.billTotal(bill.amount_eur)];
   if (bill.provider === "Cablenet" && shared < bill.amount_eur) out.push(T.billWifi(shared));
-  if (Math.abs(ownerSum - fmSum) <= 0.011 && !bill.split_note) out.push(T.billEach(fmSum));
+  // «с каждой по» только когда суммы правда равны, иначе честно пишем обе (€19,99 и €20,00)
+  if (Math.abs(ownerSum - fmSum) < 0.005 && !bill.split_note) out.push(T.billEach(fmSum));
   else out.push(T.billUneven(p.owner.name, ownerSum, fmName(p), fmSum) + (bill.split_note ? ` (${bill.split_note})` : ""));
   out.push(bill.is_direct_debit ? T.billDebit(bill.due_date) : T.billDue(bill.due_date));
   if (bill.due_date_guessed) out.push(T.dueGuessed);
-  if (bill.raw?.no_internet_line) out.push(T.noInternetLine);
-  if (bill.raw?.bigger) out.push(T.bigger(bill.raw.bigger.pct, bill.raw.bigger.avg));
   // pdf уже приложен к сообщению: ссылка на drive нужна, только если файла в телеграме нет
   if (bill.drive_url && !bill.raw?.doc) out.push(T.driveLink(bill.drive_url));
+  // заметка внизу, отдельно от главного
+  if (bill.raw?.bigger) out.push("", T.bigger(bill.raw.bigger.pct, bill.raw.bigger.avg));
   if (bill.status !== "new" && bill.paid_at) {
     out.push("", bill.is_direct_debit ? T.statusDebited(localDate(new Date(bill.paid_at))) : T.statusPaid(localDate(new Date(bill.paid_at))));
   }
@@ -115,34 +116,14 @@ export async function markPaid(bill: Bill, auto: boolean) {
   await send(group, text, [[b(T.btnSent, `sent:${bill.id}`)]]);
 }
 
+// соседка перевела: на этом счет закрыт, подтверждать никто ничего не должен
 export async function markSent(bill: Bill) {
   const p = await people();
   const share = p.flatmate ? await D.shareOf(bill.id, p.flatmate.telegram_id) : null;
   if (!p.flatmate || !share) return;
-  await D.updateShare(share.id, { status: "reported", reported_at: new Date().toISOString() });
-  const group = await D.groupId();
-  if (group) {
-    await send(group, T.fmSent(p.flatmate.name, share.amount_eur, bill.provider), [
-      [b(T.btnGot, `got:${bill.id}`), b(T.btnNope, `nope:${bill.id}`)],
-    ]);
-  }
-}
-
-export async function markGot(bill: Bill) {
-  const p = await people();
-  const share = p.flatmate ? await D.shareOf(bill.id, p.flatmate.telegram_id) : null;
-  if (share) await D.updateShare(share.id, { status: "confirmed", confirmed_at: new Date().toISOString() });
+  const now = new Date().toISOString();
+  await D.updateShare(share.id, { status: "confirmed", reported_at: now, confirmed_at: now });
   await settle(bill.id);
-}
-
-export async function markNope(bill: Bill) {
-  const p = await people();
-  const share = p.flatmate ? await D.shareOf(bill.id, p.flatmate.telegram_id) : null;
-  if (!p.flatmate || !share) return;
-  // следующее напоминание через 2 дня, как обычно
-  await D.updateShare(share.id, { status: "pending", reported_at: null, last_reminded_on: localDate() });
-  const group = await D.groupId();
-  if (group) await send(group, T.ownerNope(p.owner.name, p.flatmate.name), [[b(T.btnSent, `sent:${bill.id}`)]]);
 }
 
 async function settle(billId: string) {

@@ -55,13 +55,17 @@ export async function ingest(m: Mail): Promise<Result> {
     return { status: 200, body: { status: "unparsed", parsed } };
   }
 
-  const provider = providerOf(m.from) ?? parsed.provider ?? "счёт";
+  const provider = providerOf(m.from) ?? parsed.provider ?? "счет";
   const raw: Record<string, unknown> = { parsed, from: m.from, subject: m.subject };
   let shared: number | null = null;
   if (provider === "Cablenet") {
     const s = typeof parsed.shared_amount_eur === "number" ? cents(parsed.shared_amount_eur) : null;
     if (s && s > 0 && s <= amount) shared = s;
-    else raw.no_internet_line = true;
+    else {
+      // без строки wi-fi не решаем за алису, как делить: просим добавить вручную
+      await tellOwner(T.noWifi(amount, due ?? addDays(mailDate, 14), gmailLink(m.gmail_message_id)));
+      return { status: 200, body: { status: "no_wifi_line", parsed } };
+    }
   }
 
   // «на 40% больше обычного»: сравниваем с последними тремя счетами, если их хотя бы два
