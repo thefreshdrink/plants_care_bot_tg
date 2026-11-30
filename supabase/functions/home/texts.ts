@@ -41,7 +41,7 @@ export const T = {
     "/add EAC 62.40 12.12: добавить bill вручную\n" +
     "/name алиса: как тебя называть\n" +
     "/setup: запомнить группу (пишет хозяйка в группе)\n" +
-    "/join: присоединиться соседке (в группе, один раз)",
+    "/join: для flatmate, чтобы присоединиться (в группе, один раз)",
 
   // настройка
   setupInPrivate: "/setup нужно написать в группе, где живет бот.",
@@ -51,9 +51,9 @@ export const T = {
   addedByOwner: "привет. напиши /setup, и я запомню эту группу.",
   joinNoGroup: "сначала хозяйка пишет /setup.",
   joinOwner: "ты уже хозяйка.",
-  joinTaken: (fm: string) => `соседка уже есть: ${n(fm)}.`,
+  joinTaken: (fm: string) => `flatmate уже есть: ${n(fm)}.`,
   joinDone: (name: string) => `${n(name)}, добро пожаловать :)`,
-  notMember: "ты не в списке. соседке нужно один раз написать /join.",
+  notMember: "ты не в списке. flatmate нужно один раз написать /join.",
   noGroupForBill: (provider: string) =>
     `пришел счет ${n(provider)}, сохранила, но группа не настроена. напиши /setup в группе, и я его туда пришлю.`,
 
@@ -143,7 +143,7 @@ export const T = {
   addDone: "добавила, счет в группе.",
 
   // /away
-  awayUsage: "так: /away 10.11 24.11 (день отъезда и день возвращения). хозяйка может отметить за соседку: /away арина 10.11 24.11",
+  awayUsage: "так: /away 10.11 24.11 (день отъезда и день возвращения). хозяйка может отметить за flatmate: /away арина 10.11 24.11",
   awayBad: "день возвращения должен быть позже дня отъезда.",
   awayDone: (name: string, from: string, to: string, k: number) =>
     `записала: ${n(gen(name))} нет дома ${dm(from)}–${dm(to)}, ${days(k)}`,

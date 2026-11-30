@@ -130,7 +130,7 @@ async function bills(chat: number) {
     if (bill.status === "new") out.push(T.billLineNew(bill.provider, bill.amount_eur, bill.due_date, bill.is_direct_debit));
     else {
       const sum = share?.amount_eur ?? 0;
-      out.push(T.billLinePaid(bill.provider, p.flatmate?.name ?? "соседки", sum, B.isApprox(bill, sum)));
+      out.push(T.billLinePaid(bill.provider, p.flatmate?.name ?? "flatmate", sum, B.isApprox(bill, sum)));
     }
   }
   return send(chat, out.join("\n"));
@@ -138,7 +138,7 @@ async function bills(chat: number) {
 
 async function debt(chat: number) {
   const p = await B.people();
-  if (!p.flatmate) return send(chat, T.noDebt("соседка"));
+  if (!p.flatmate) return send(chat, T.noDebt("flatmate"));
   const open = await D.openBills();
   const byId = new Map(open.map((x) => [x.id, x]));
   const shares = (await D.shares(p.flatmate.telegram_id, ["pending"])).filter((s) => byId.has(s.bill_id));
@@ -300,7 +300,7 @@ async function onCallback(cb: Any) {
   const bill = await D.getBill(id);
   if (!bill) return answer(cb.id, T.already);
   const ownerOnly = () => answer(cb.id, T.onlyOwner(p.owner.name));
-  const fmOnly = () => answer(cb.id, T.onlyFlatmate(p.flatmate?.name ?? "соседки"));
+  const fmOnly = () => answer(cb.id, T.onlyFlatmate(p.flatmate?.name ?? "flatmate"));
   const share = p.flatmate ? await D.shareOf(bill.id, p.flatmate.telegram_id) : null;
 
   switch (cmd) {

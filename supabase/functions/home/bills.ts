@@ -17,7 +17,7 @@ export async function people(): Promise<People> {
   return { owner, flatmate: ms.find((m) => m.role === "flatmate") ?? null };
 }
 
-const fmName = (p: People) => p.flatmate?.name ?? "соседка";
+const fmName = (p: People) => p.flatmate?.name ?? "flatmate";
 const fmShare = (p: People) => p.flatmate?.share ?? 0.5;
 
 // сколько переводит соседка и как это объяснить
