@@ -1,4 +1,4 @@
-// жизнь счёта: дележ, сообщение в группе, оплатила → перевела → получила
+// жизнь счёта: дележ, сообщение в группе, оплатила → перевела
 import * as D from "./db.ts";
 import type { Bill, Member } from "./db.ts";
 import { b, edit, Keyboard, send, sendDocument } from "./telegram.ts";
