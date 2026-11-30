@@ -1,0 +1,170 @@
+/**
+ * счета за квартиру: gmail -> google drive -> бот home.
+ *
+ * раз в 15 минут берёт письма с ярлыком home_bills, которые ещё не обработаны, и для каждого:
+ *   1. сохраняет pdf счёта в архив на drive (housing/<год>/ГГ/ММ/ДД_<тип>.pdf), без дублей;
+ *   2. отправляет письмо в бота (home?ingest);
+ *   3. после ответа 200 ставит ярлык home_bills/processed.
+ * если drive или бот не ответили, письмо не помечается, и через 15 минут будет новая попытка.
+ *
+ * script properties (настройки проекта -> свойства скрипта):
+ *   HOME_INGEST_URL       https://gjnajqsbpqfeidtqazqs.supabase.co/functions/v1/home?ingest=1
+ *   HOME_INGEST_SECRET    тот же, что в supabase
+ *   HOUSING_FOLDER_ID     106n8GnunNxPYrdMw-xLePcXChQ_KNsIW
+ *   SENDER_TYPES          {"eac.com.cy":"electricity_bill","cablenetcy.net":"cablenet_wifi","eoalemesos.org.cy":"water_bill"}
+ *   HOME_ALLOWED_SENDERS  eac.com.cy,cablenetcy.net,no-reply-waterbill@eoalemesos.org.cy
+ */
+
+var QUERY = 'label:home_bills -label:home_bills/processed newer_than:30d';
+var DONE_LABEL = 'home_bills/processed';
+var TZ = 'Asia/Nicosia';
+
+function props_() {
+  var p = PropertiesService.getScriptProperties();
+  var need = ['HOME_INGEST_URL', 'HOME_INGEST_SECRET', 'HOUSING_FOLDER_ID', 'SENDER_TYPES', 'HOME_ALLOWED_SENDERS'];
+  var out = {};
+  need.forEach(function (k) {
+    var v = p.getProperty(k);
+    if (!v) throw new Error('нет свойства скрипта ' + k);
+    out[k] = v.trim();
+  });
+  out.types = JSON.parse(out.SENDER_TYPES);
+  out.allowed = out.HOME_ALLOWED_SENDERS.split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(String);
+  return out;
+}
+
+// «EAC <noreply@eac.com.cy>» -> noreply@eac.com.cy
+function address_(from) {
+  var m = from.match(/<([^>]+)>/);
+  return (m ? m[1] : from).trim().toLowerCase();
+}
+
+// элемент с @ сравниваем с адресом целиком, без @ — с доменом. так же проверяет и бот
+function matches_(addr, item) {
+  var domain = addr.split('@')[1] || '';
+  return item.indexOf('@') >= 0 ? addr === item : (domain === item || domain.slice(-(item.length + 1)) === '.' + item);
+}
+
+function isAllowed_(addr, cfg) {
+  return cfg.allowed.some(function (item) { return matches_(addr, item); });
+}
+
+// тип файла по отправителю: сначала полный адрес, потом домен
+function typeOf_(addr, cfg) {
+  var keys = Object.keys(cfg.types).sort(function (a, b) { return b.length - a.length; });
+  for (var i = 0; i < keys.length; i++) {
+    if (matches_(addr, keys[i].toLowerCase())) return cfg.types[keys[i]];
+  }
+  return 'bill';
+}
+
+// сам счёт: pdf с bill/invoice/statement/λογαριασμός в имени, иначе самый крупный pdf
+function pickPdf_(msg) {
+  var pdfs = msg.getAttachments({ includeInlineImages: false }).filter(function (a) {
+    return a.getContentType() === 'application/pdf' || /\.pdf$/i.test(a.getName());
+  });
+  if (!pdfs.length) return null;
+  var named = pdfs.filter(function (a) { return /bill|invoice|statement|λογαριασμ/i.test(a.getName()); });
+  var pool = named.length ? named : pdfs;
+  pool.sort(function (a, b) { return b.getSize() - a.getSize(); });
+  return pool[0];
+}
+
+function yearFolder_(root, year) {
+  var it = root.getFoldersByName(year);
+  return it.hasNext() ? it.next() : root.createFolder(year);
+}
+
+// сохраняет pdf в архив. если файл с таким именем уже есть, берёт его
+function saveToDrive_(pdf, date, type, cfg) {
+  var root = DriveApp.getFolderById(cfg.HOUSING_FOLDER_ID);
+  var folder = yearFolder_(root, Utilities.formatDate(date, TZ, 'yyyy'));
+  var name = Utilities.formatDate(date, TZ, 'yy/MM/dd') + '_' + type + '.pdf';
+  var existing = folder.getFilesByName(name);
+  var file = existing.hasNext() ? existing.next() : folder.createFile(pdf.copyBlob().setName(name));
+  return { id: file.getId(), url: file.getUrl(), name: name };
+}
+
+function send_(msg, pdf, drive, cfg) {
+  var payload = {
+    gmail_message_id: msg.getId(),
+    from: msg.getFrom(),
+    subject: msg.getSubject(),
+    date: msg.getDate().toISOString(),
+    text: msg.getPlainBody().slice(0, 50000),
+    pdf_base64: pdf ? Utilities.base64Encode(pdf.getBytes()) : null,
+    pdf_name: pdf ? pdf.getName() : null,
+    drive_file_id: drive ? drive.id : null,
+    drive_url: drive ? drive.url : null,
+  };
+  var res = UrlFetchApp.fetch(cfg.HOME_INGEST_URL, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { 'x-ingest-secret': cfg.HOME_INGEST_SECRET },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+  return { code: res.getResponseCode(), body: res.getContentText().slice(0, 500) };
+}
+
+function pushBills() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return; // прошлый запуск ещё идёт
+  try {
+    var cfg = props_();
+    var done = GmailApp.getUserLabelByName(DONE_LABEL) || GmailApp.createLabel(DONE_LABEL);
+    var threads = GmailApp.search(QUERY, 0, 20);
+    threads.forEach(function (thread) {
+      var ok = true;
+      thread.getMessages().forEach(function (msg) {
+        try {
+          var addr = address_(msg.getFrom());
+          if (!isAllowed_(addr, cfg)) {
+            // не счёт (например, «заявка принята» от водоканала): в архив не кладём, в бота не шлём
+            console.log('пропускаю, отправитель не в списке: ' + addr + ' / ' + msg.getSubject());
+            return;
+          }
+          var pdf = pickPdf_(msg);
+          var drive = pdf ? saveToDrive_(pdf, msg.getDate(), typeOf_(addr, cfg), cfg) : null;
+          var r = send_(msg, pdf, drive, cfg);
+          console.log(msg.getSubject() + ' -> ' + r.code + ' ' + r.body);
+          if (r.code !== 200) ok = false;
+        } catch (e) {
+          console.error(msg.getSubject() + ': ' + e);
+          ok = false;
+        }
+      });
+      if (ok) thread.addLabel(done);
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// проверка без отправки: что скрипт сделал бы с каждым письмом. ничего не сохраняет и не помечает
+function dryRun() {
+  var cfg = props_();
+  DriveApp.getFolderById(cfg.HOUSING_FOLDER_ID); // упадёт, если нет доступа к папке
+  GmailApp.search(QUERY, 0, 20).forEach(function (thread) {
+    thread.getMessages().forEach(function (msg) {
+      var addr = address_(msg.getFrom());
+      var pdf = pickPdf_(msg);
+      var name = Utilities.formatDate(msg.getDate(), TZ, 'yyyy') + '/' +
+        Utilities.formatDate(msg.getDate(), TZ, 'yy/MM/dd') + '_' + typeOf_(addr, cfg) + '.pdf';
+      console.log([
+        msg.getSubject(),
+        'от ' + addr + (isAllowed_(addr, cfg) ? '' : ' (не в списке, пропущу)'),
+        pdf ? 'pdf: ' + pdf.getName() + ' -> ' + name : 'pdf нет, отправлю только текст',
+      ].join('\n  '));
+    });
+  });
+}
+
+// один раз: триггер раз в 15 минут (старые триггеры pushBills удаляются, чтобы не было двух)
+function install() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'pushBills') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('pushBills').timeBased().everyMinutes(15).create();
+  console.log('готово: pushBills будет запускаться раз в 15 минут');
+}
