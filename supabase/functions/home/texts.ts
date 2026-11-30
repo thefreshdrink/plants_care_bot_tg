@@ -41,7 +41,7 @@ export const T = {
     "/join: присоединиться соседке (в группе, один раз)",
 
   // настройка
-  setupInPrivate: "/setup нужно написать в группе, где живёт бот.",
+  setupInPrivate: "/setup нужно написать в группе, где живет бот.",
   setupDone: "запомнила эту группу. чтобы добавиться, напиши /join.",
   groupMigrated: "группа стала супергруппой, запомнила новый адрес.",
   otherGroup: "это бот для одной квартиры, в этой группе я не работаю.",
@@ -52,24 +52,25 @@ export const T = {
   joinDone: (name: string, share: number) => `${n(name)}, добро пожаловать. твоя доля в общих счетах: ${Math.round(share * 100)}%.`,
   notMember: "ты не в списке. соседке нужно один раз написать /join.",
   noGroupForBill: (provider: string) =>
-    `пришёл счёт ${n(provider)}, сохранила, но группа не настроена. напиши /setup в группе, и я его туда пришлю.`,
+    `пришел счет ${n(provider)}, сохранила, но группа не настроена. напиши /setup в группе, и я его туда пришлю.`,
 
   // разбор писем
   // тема письма ссылкой на само письмо: так номер в теме не превращается в «позвонить»
   unparsed: (from: string, subject: string, url: string) =>
     `не смогла разобрать письмо от ${n(from)}: <a href="${esc(url)}">${n(subject)}</a>`,
 
-  // сообщение о счёте
+  // сообщение о счете
   billTitle: (provider: string, from: string | null, to: string | null) =>
-    `<b>пришёл счёт ${n(provider)}${from && to ? ` за ${period(from, to)}` : ""}</b>`,
-  billPay: (amount: number, due: string) => `к оплате ${eur(amount)} до ${dm(due)}`,
-  billDebit: (amount: number, due: string) => `${eur(amount)}, спишется автоматически ${dm(due)}`,
-  dueGuessed: "(срок не нашла в счёте, проверь)",
-  splitEven: (what: string, shared: number, each: number) => `делим${what}: ${eur(shared)}, с каждой по ${eur(each)}`,
-  splitUneven: (what: string, shared: number, owner: string, ownerSum: number, fm: string, fmSum: number) =>
-    `делим${what}: ${eur(shared)}\n${n(owner)} ${eur(ownerSum)}, ${n(fm)} ${eur(fmSum)}`,
-  internet: " интернет",
-  noInternetLine: "(не нашла в счёте строку интернета, делю весь счёт, проверь)",
+    `<b>пришел счет ${n(provider)}${from && to ? ` за ${period(from, to)}` : ""}</b>`,
+  billTotal: (amount: number) => `общая сумма ${eur(amount)}`,
+  billWifi: (sum: number) => `wi-fi ${eur(sum)}`,
+  billEach: (each: number) => `с каждой по ${eur(each)}`,
+  billUneven: (owner: string, ownerSum: number, fm: string, fmSum: number) =>
+    `${n(owner)} ${eur(ownerSum)}, ${n(fm)} ${eur(fmSum)}`,
+  billDue: (due: string) => `срок оплаты до ${dm(due)}`,
+  billDebit: (due: string) => `спишется автоматически ${dm(due)}`,
+  dueGuessed: "(срок не нашла в счете, проверь)",
+  noInternetLine: "(не нашла в счете строку wi-fi, делю весь счет, проверь)",
   awayNote: (name: string, k: number) => `${n(gen(name))} не было ${days(k)}`,
   bigger: (pct: number, avg: number) => `это на ${pct}% больше обычного (в среднем ${eur(avg)})`,
   driveLink: (url: string) => `<a href="${esc(url)}">файл на drive</a>`,
@@ -92,7 +93,7 @@ export const T = {
     `${n(provider)} списался автоматически. ${n(fm)}, с тебя ${eur(sum)}`,
   fmSent: (fm: string, sum: number, provider: string) => `${n(fm)} перевела ${eur(sum)} за ${n(provider)}`,
   ownerGot: (owner: string) => `${n(owner)} получила`,
-  ownerNope: (owner: string, fm: string) => `${n(owner)} пишет, что перевод не пришёл. ${n(fm)}, проверь и нажми, когда переведёшь`,
+  ownerNope: (owner: string, fm: string) => `${n(owner)} пишет, что перевод не пришел. ${n(fm)}, проверь и нажми, когда переведешь`,
 
   // напоминания
   remindPayHead: (owner: string) => `<b>${n(owner)}, пора оплатить</b>`,
@@ -108,26 +109,26 @@ export const T = {
   billsHead: "<b>незакрытые счета</b>",
   billLineNew: (p: string, sum: number, due: string, dd: boolean) =>
     `${n(p)} ${eur(sum)}: ${dd ? "спишется" : "оплатить до"} ${dm(due)}`,
-  billLinePaid: (p: string, fm: string, sum: number) => `${n(p)}: оплачен, ждём перевод от ${n(gen(fm))}, ${eur(sum)}`,
+  billLinePaid: (p: string, fm: string, sum: number) => `${n(p)}: оплачен, ждем перевод от ${n(gen(fm))}, ${eur(sum)}`,
   billLineReported: (p: string, fm: string, owner: string) => `${n(p)}: ${n(fm)} перевела, ${n(owner)} проверяет`,
 
   // /debt
   noDebt: (fm: string) => `${n(fm)} сейчас ничего не должна.`,
   debtHead: (fm: string, sum: number) => `<b>${n(fm)} должна ${eur(sum)}</b>`,
-  debtLine: (p: string, sum: number, reported: boolean) => `${n(p)} ${eur(sum)}${reported ? " (перевела, ждёт подтверждения)" : ""}`,
-  upcomingHead: "ещё не оплачены:",
+  debtLine: (p: string, sum: number, reported: boolean) => `${n(p)} ${eur(sum)}${reported ? " (перевела, ждет подтверждения)" : ""}`,
+  upcomingHead: "еще не оплачены:",
   upcomingLine: (p: string, fmSum: number) => `${n(p)}, доля ${eur(fmSum)}`,
 
   // /history
-  noHistory: "пока в боте нет ни одного счёта.",
+  noHistory: "пока в боте нет ни одного счета.",
   historyAsk: (since: string) => `данные есть с ${dmy(since)}. за какой срок показать?`,
-  historyBtns: [["3 месяца", "3"], ["полгода", "6"], ["год", "12"], ["всё", "all"]] as [string, string][],
+  historyBtns: [["3 месяца", "3"], ["полгода", "6"], ["год", "12"], ["все", "all"]] as [string, string][],
   historyHead: (label: string) => `<b>${label}</b>`,
   historyLabel: (months: string) =>
-    ({ "3": "за 3 месяца", "6": "за полгода", "12": "за год", "all": "за всё время" } as Record<string, string>)[months] ?? "",
+    ({ "3": "за 3 месяца", "6": "за полгода", "12": "за год", "all": "за все время" } as Record<string, string>)[months] ?? "",
   historyEmpty: (label: string) => `${label} счетов нет.`,
   historyProvider: (p: string, count: number, sum: number, avg: number) =>
-    `<b>${n(p)}</b>: ${count} ${plural(count, "счёт", "счёта", "счетов")}, ${eur(sum)}, в среднем ${eur(avg)}`,
+    `<b>${n(p)}</b>: ${count} ${plural(count, "счет", "счета", "счетов")}, ${eur(sum)}, в среднем ${eur(avg)}`,
   historyLine: (d: string, sum: number) => `${dm(d)} ${eur(sum)}`,
 
   // /add
@@ -136,8 +137,8 @@ export const T = {
     "поставщик, сумма, срок оплаты. для электричества можно добавить период: /add EAC 62.40 12.12 10.11-09.12. " +
     "для cablenet можно добавить сумму за интернет: /add Cablenet 66.65 30.11 39.99",
   addBadAmount: "сумма должна быть больше 0 и меньше 2000.",
-  addDuplicate: "такой счёт уже есть.",
-  addDone: "добавила, счёт в группе.",
+  addDuplicate: "такой счет уже есть.",
+  addDone: "добавила, счет в группе.",
 
   // /away
   awayUsage: "так: /away 10.11 24.11 (день отъезда и день возвращения). хозяйка может отметить за соседку: /away арина 10.11 24.11",
@@ -146,7 +147,7 @@ export const T = {
     `записала: ${n(gen(name))} нет дома ${dm(from)}–${dm(to)}, ${days(k)}`,
   awayRecalc: (p: string, from: string, to: string, fm: string, sum: number) =>
     `пересчитала ${n(p)} за ${period(from, to)}: ${n(fm)} ${eur(sum)}`,
-  awayLocked: (p: string, from: string, to: string) => `${n(p)} за ${period(from, to)} уже переведён, его не пересчитываю`,
+  awayLocked: (p: string, from: string, to: string) => `${n(p)} за ${period(from, to)} уже переведен, его не пересчитываю`,
   awayNone: "поездок не отмечено.",
   awayHead: "<b>поездки</b>",
   awayLine: (name: string, from: string, to: string, k: number) => `${n(name)}: ${dm(from)}–${dm(to)}, ${days(k)}`,

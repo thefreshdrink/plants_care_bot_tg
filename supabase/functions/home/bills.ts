@@ -40,18 +40,17 @@ export async function billText(bill: Bill, p: People): Promise<string> {
   const shared = bill.shared_amount_eur ?? bill.amount_eur;
   const fmSum = (await D.shareOf(bill.id, p.flatmate?.telegram_id ?? -1))?.amount_eur ?? (await computeSplit(bill, p)).flatmate;
   const ownerSum = cents(shared - fmSum);
-  const what = bill.provider === "Cablenet" && shared < bill.amount_eur ? T.internet : "";
 
-  const out = [T.billTitle(bill.provider, bill.period_start, bill.period_end)];
-  out.push(bill.is_direct_debit ? T.billDebit(bill.amount_eur, bill.due_date) : T.billPay(bill.amount_eur, bill.due_date));
+  const out = [T.billTitle(bill.provider, bill.period_start, bill.period_end), T.billTotal(bill.amount_eur)];
+  if (bill.provider === "Cablenet" && shared < bill.amount_eur) out.push(T.billWifi(shared));
+  if (Math.abs(ownerSum - fmSum) <= 0.011 && !bill.split_note) out.push(T.billEach(fmSum));
+  else out.push(T.billUneven(p.owner.name, ownerSum, fmName(p), fmSum) + (bill.split_note ? ` (${bill.split_note})` : ""));
+  out.push(bill.is_direct_debit ? T.billDebit(bill.due_date) : T.billDue(bill.due_date));
   if (bill.due_date_guessed) out.push(T.dueGuessed);
-  if (Math.abs(ownerSum - fmSum) <= 0.011 && !bill.split_note) out.push(T.splitEven(what, shared, fmSum));
-  else {
-    out.push(T.splitUneven(what, shared, p.owner.name, ownerSum, fmName(p), fmSum) + (bill.split_note ? ` (${bill.split_note})` : ""));
-  }
   if (bill.raw?.no_internet_line) out.push(T.noInternetLine);
   if (bill.raw?.bigger) out.push(T.bigger(bill.raw.bigger.pct, bill.raw.bigger.avg));
-  if (bill.drive_url) out.push(T.driveLink(bill.drive_url));
+  // pdf уже приложен к сообщению: ссылка на drive нужна, только если файла в телеграме нет
+  if (bill.drive_url && !bill.raw?.doc) out.push(T.driveLink(bill.drive_url));
   if (bill.status !== "new" && bill.paid_at) {
     out.push("", bill.is_direct_debit ? T.statusDebited(localDate(new Date(bill.paid_at))) : T.statusPaid(localDate(new Date(bill.paid_at))));
   }
