@@ -128,7 +128,10 @@ async function bills(chat: number) {
   for (const bill of open) {
     const share = p.flatmate ? await D.shareOf(bill.id, p.flatmate.telegram_id) : null;
     if (bill.status === "new") out.push(T.billLineNew(bill.provider, bill.amount_eur, bill.due_date, bill.is_direct_debit));
-    else out.push(T.billLinePaid(bill.provider, p.flatmate?.name ?? "соседки", share?.amount_eur ?? 0));
+    else {
+      const sum = share?.amount_eur ?? 0;
+      out.push(T.billLinePaid(bill.provider, p.flatmate?.name ?? "соседки", sum, B.isApprox(bill, sum)));
+    }
   }
   return send(chat, out.join("\n"));
 }
@@ -141,14 +144,15 @@ async function debt(chat: number) {
   const shares = (await D.shares(p.flatmate.telegram_id, ["pending"])).filter((s) => byId.has(s.bill_id));
   const owed = shares.filter((s) => byId.get(s.bill_id)!.status === "paid");
   const upcoming = shares.filter((s) => byId.get(s.bill_id)!.status === "new");
+  const ap = (s: { bill_id: string; amount_eur: number }) => B.isApprox(byId.get(s.bill_id)!, s.amount_eur);
   const out: string[] = [];
   if (owed.length) {
-    out.push(T.debtHead(p.flatmate.name, cents(owed.reduce((a, s) => a + s.amount_eur, 0))));
-    for (const s of owed) out.push(T.debtLine(byId.get(s.bill_id)!.provider, s.amount_eur));
+    out.push(T.debtHead(p.flatmate.name, cents(owed.reduce((a, s) => a + s.amount_eur, 0)), owed.some(ap)));
+    for (const s of owed) out.push(T.debtLine(byId.get(s.bill_id)!.provider, s.amount_eur, ap(s)));
   } else out.push(T.noDebt(p.flatmate.name));
   if (upcoming.length) {
     out.push("", T.upcomingHead);
-    for (const s of upcoming) out.push(T.upcomingLine(byId.get(s.bill_id)!.provider, s.amount_eur));
+    for (const s of upcoming) out.push(T.upcomingLine(byId.get(s.bill_id)!.provider, s.amount_eur, ap(s)));
   }
   return send(chat, out.join("\n"));
 }

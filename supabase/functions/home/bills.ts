@@ -35,6 +35,13 @@ export async function computeSplit(bill: Bill, p: People): Promise<{ flatmate: n
   return { flatmate: s.flatmate, owner: s.owner, note: null };
 }
 
+// доля соседки «примерно»: счет пополам, а суммы отличаются на цент
+export function isApprox(bill: Bill, fmSum: number): boolean {
+  if (bill.split_note) return false;
+  const diff = Math.abs(cents((bill.shared_amount_eur ?? bill.amount_eur) - fmSum) - fmSum);
+  return diff >= 0.005 && diff <= 0.011;
+}
+
 // текст сообщения о счёте. меняется по мере того, как счёт проходит шаги
 export async function billText(bill: Bill, p: People): Promise<string> {
   const shared = bill.shared_amount_eur ?? bill.amount_eur;
@@ -44,8 +51,7 @@ export async function billText(bill: Bill, p: People): Promise<string> {
   const out = [T.billTitle(bill.provider, bill.period_start, bill.period_end), T.billTotal(bill.amount_eur)];
   if (bill.provider === "Cablenet" && shared < bill.amount_eur) out.push(T.billWifi(shared));
   // «с каждой по», когда суммы равны или отличаются на цент (тогда со знаком ≈)
-  const diff = Math.abs(ownerSum - fmSum);
-  if (diff <= 0.011 && !bill.split_note) out.push(T.billEach(fmSum, diff >= 0.005));
+  if (Math.abs(ownerSum - fmSum) <= 0.011 && !bill.split_note) out.push(T.billEach(fmSum, isApprox(bill, fmSum)));
   else out.push(T.billUneven(p.owner.name, ownerSum, fmName(p), fmSum) + (bill.split_note ? ` (${bill.split_note})` : ""));
   out.push(bill.is_direct_debit ? T.billDebit(bill.due_date) : T.billDue(bill.due_date));
   if (bill.due_date_guessed) out.push(T.dueGuessed);
@@ -111,9 +117,10 @@ export async function markPaid(bill: Bill, auto: boolean) {
     return;
   }
   if (!group) return;
+  const ap = isApprox(bill, share.amount_eur);
   const text = auto
-    ? T.debited(bill.provider, p.flatmate.name, share.amount_eur)
-    : T.ownerPaid(p.owner.name, bill.provider, p.flatmate.name, share.amount_eur);
+    ? T.debited(bill.provider, p.flatmate.name, share.amount_eur, ap)
+    : T.ownerPaid(p.owner.name, bill.provider, p.flatmate.name, share.amount_eur, ap);
   await send(group, text, [[b(T.btnSent, `sent:${bill.id}`)]]);
 }
 

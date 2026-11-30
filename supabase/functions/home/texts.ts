@@ -19,6 +19,9 @@ export const gen = (name: string) => (/[ая]$/.test(name) ? name.slice(0, -1) +
 // дательный для «переведи алисе»: алиса -> алисе
 export const dat = (name: string) => (/[ая]$/.test(name) ? name.slice(0, -1) + "е" : name);
 
+// сумма соседки: со знаком ≈, если счет делится пополам с точностью до цента (€39,99 -> ≈€20,00)
+const amt = (sum: number, approx = false) => `${approx ? "≈" : ""}${eur(sum)}`;
+
 export const period = (a: string | null, b: string | null) => (a && b ? `${dm(a)}–${dm(b)}` : "");
 
 export const T = {
@@ -88,10 +91,10 @@ export const T = {
   btnSentOf: (p: string) => `💸 перевела ${p}`,
 
   // шаги после кнопок
-  ownerPaid: (owner: string, provider: string, fm: string, sum: number) =>
-    `${n(owner)} оплатила ${n(provider)}. ${n(fm)}, с тебя ${eur(sum)}`,
-  debited: (provider: string, fm: string, sum: number) =>
-    `${n(provider)} списался автоматически. ${n(fm)}, с тебя ${eur(sum)}`,
+  ownerPaid: (owner: string, provider: string, fm: string, sum: number, approx = false) =>
+    `${n(owner)} оплатила ${n(provider)}. ${n(fm)}, с тебя ${amt(sum, approx)}`,
+  debited: (provider: string, fm: string, sum: number, approx = false) =>
+    `${n(provider)} списался автоматически. ${n(fm)}, с тебя ${amt(sum, approx)}`,
   fmSentMark: (fm: string) => `✅ ${n(fm)} перевела`,
 
   // напоминания
@@ -100,22 +103,23 @@ export const T = {
     `${n(provider)} ${eur(sum)}, ` +
     (left > 0 ? `срок через ${days(left)} (${dm(due)})` : left === 0 ? "срок сегодня" : `просрочен на ${days(-left)}`),
   remindSendHead: (fm: string, owner: string) => `<b>${n(fm)}, переведи ${n(dat(owner))}</b>`,
-  remindSendLine: (provider: string, sum: number) => `${n(provider)} ${eur(sum)}`,
-  total: (sum: number) => `всего ${eur(sum)}`,
+  remindSendLine: (provider: string, sum: number, approx = false) => `${n(provider)} ${amt(sum, approx)}`,
+  total: (sum: number, approx = false) => `всего ${amt(sum, approx)}`,
 
   // /bills
   noOpenBills: "незакрытых счетов нет.",
   billsHead: "<b>незакрытые счета</b>",
   billLineNew: (p: string, sum: number, due: string, dd: boolean) =>
     `${n(p)} ${eur(sum)}: ${dd ? "спишется" : "оплатить до"} ${dm(due)}`,
-  billLinePaid: (p: string, fm: string, sum: number) => `${n(p)}: оплачен, ждем перевод от ${n(gen(fm))}, ${eur(sum)}`,
+  billLinePaid: (p: string, fm: string, sum: number, approx = false) =>
+    `${n(p)}: оплачен, ждем перевод от ${n(gen(fm))}, ${amt(sum, approx)}`,
 
   // /debt
   noDebt: (fm: string) => `${n(fm)} сейчас ничего не должна.`,
-  debtHead: (fm: string, sum: number) => `<b>${n(fm)} должна ${eur(sum)}</b>`,
-  debtLine: (p: string, sum: number) => `${n(p)} ${eur(sum)}`,
+  debtHead: (fm: string, sum: number, approx = false) => `<b>${n(fm)} должна ${amt(sum, approx)}</b>`,
+  debtLine: (p: string, sum: number, approx = false) => `${n(p)} ${amt(sum, approx)}`,
   upcomingHead: "еще не оплачены:",
-  upcomingLine: (p: string, fmSum: number) => `${n(p)}, доля ${eur(fmSum)}`,
+  upcomingLine: (p: string, fmSum: number, approx = false) => `${n(p)}, доля ${amt(fmSum, approx)}`,
 
   // /history
   noHistory: "пока в боте нет ни одного счета.",

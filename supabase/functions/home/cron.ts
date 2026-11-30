@@ -46,8 +46,9 @@ export async function daily(today = localDate()): Promise<Record<string, number>
       return !s.last_reminded_on || today >= addDays(s.last_reminded_on, 2);
     });
     if (due.length) {
-      const lines = due.map((s) => T.remindSendLine(byId.get(s.bill_id)!.provider, s.amount_eur));
-      if (due.length > 1) lines.push(T.total(cents(due.reduce((a, s) => a + s.amount_eur, 0))));
+      const ap = (s: { bill_id: string; amount_eur: number }) => B.isApprox(byId.get(s.bill_id)!, s.amount_eur);
+      const lines = due.map((s) => T.remindSendLine(byId.get(s.bill_id)!.provider, s.amount_eur, ap(s)));
+      if (due.length > 1) lines.push(T.total(cents(due.reduce((a, s) => a + s.amount_eur, 0)), due.some(ap)));
       const k: Keyboard = due.map((s) => {
         const prov = byId.get(s.bill_id)!.provider;
         return [b(due.length > 1 ? T.btnSentOf(prov) : T.btnSent, `sent:${s.bill_id}`)];
