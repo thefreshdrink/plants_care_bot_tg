@@ -22,6 +22,8 @@ export type Mail = {
 // ответ скрипту: status 200 — письмо можно пометить обработанным, 5xx — прислать ещё раз позже
 export type Result = { status: number; body: Record<string, unknown> };
 
+const gmailLink = (id: string) => `https://mail.google.com/mail/u/0/#all/${id}`;
+
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const isoOrNull = (s: string | null | undefined) => (s && ISO.test(s) ? s : null);
 
@@ -49,7 +51,7 @@ export async function ingest(m: Mail): Promise<Result> {
   if (due && (daysBetween(mailDate, due) < -60 || daysBetween(mailDate, due) > 90)) due = "bad";
   if (!parsed.is_bill || !amount || amount <= 0 || amount >= 2000 || due === "bad") {
     console.error("unparsed", m.gmail_message_id, JSON.stringify(parsed));
-    await tellOwner(T.unparsed(address(m.from), m.subject ?? ""));
+    await tellOwner(T.unparsed(address(m.from), m.subject ?? "", gmailLink(m.gmail_message_id)));
     return { status: 200, body: { status: "unparsed", parsed } };
   }
 
@@ -70,9 +72,14 @@ export async function ingest(m: Mail): Promise<Result> {
     if (pct >= 25) raw.bigger = { pct, avg };
   }
 
+  // у EAC и Cablenet в счёте только номер аккаунта, он одинаковый каждый месяц.
+  // поэтому ключ для поиска дублей: номер + конец периода (или срок оплаты)
+  const periodEnd = isoOrNull(parsed.period_end);
+  const billKey = parsed.bill_number ? `${parsed.bill_number}/${periodEnd ?? due ?? mailDate}` : null;
+
   const bill = await D.insertBill({
     provider,
-    bill_number: parsed.bill_number || null,
+    bill_number: billKey,
     gmail_message_id: m.gmail_message_id,
     bill_date: mailDate,
     period_start: isoOrNull(parsed.period_start),

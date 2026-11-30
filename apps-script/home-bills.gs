@@ -58,12 +58,24 @@ function typeOf_(addr, cfg) {
   return 'bill';
 }
 
-// сам счёт: pdf с bill/invoice/statement/λογαριασμός в имени, иначе самый крупный pdf
+// сам счёт среди вложений. у EAC их три pdf: «045 495 1248.pdf» (счёт), «Bill Back Page.pdf»
+// (оборот с условиями) и рекламная брошюра, и тип у всех application/octet-stream. поэтому:
+//   1. берём всё, что называется *.pdf, и выкидываем оборот и условия;
+//   2. если цифры из имени файла есть в теме письма (номер аккаунта), это счёт;
+//   3. иначе файл с bill/invoice/statement/λογαριασμός в имени;
+//   4. иначе самый крупный.
 function pickPdf_(msg) {
   var pdfs = msg.getAttachments({ includeInlineImages: false }).filter(function (a) {
-    return a.getContentType() === 'application/pdf' || /\.pdf$/i.test(a.getName());
+    return (a.getContentType() === 'application/pdf' || /\.pdf$/i.test(a.getName())) &&
+      !/back\s*page|terms|conditions|όροι/i.test(a.getName());
   });
   if (!pdfs.length) return null;
+  var subjectDigits = msg.getSubject().replace(/\D/g, '');
+  var byNumber = pdfs.filter(function (a) {
+    var d = a.getName().replace(/\D/g, '');
+    return d.length >= 6 && subjectDigits.indexOf(d) >= 0;
+  });
+  if (byNumber.length) return byNumber[0];
   var named = pdfs.filter(function (a) { return /bill|invoice|statement|λογαριασμ/i.test(a.getName()); });
   var pool = named.length ? named : pdfs;
   pool.sort(function (a, b) { return b.getSize() - a.getSize(); });

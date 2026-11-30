@@ -55,7 +55,9 @@ export const T = {
     `пришёл счёт ${n(provider)}, сохранила, но группа не настроена. напиши /setup в группе, и я его туда пришлю.`,
 
   // разбор писем
-  unparsed: (from: string, subject: string) => `не смогла разобрать письмо от ${n(from)}: ${n(subject)}`,
+  // тема письма ссылкой на само письмо: так номер в теме не превращается в «позвонить»
+  unparsed: (from: string, subject: string, url: string) =>
+    `не смогла разобрать письмо от ${n(from)}: <a href="${esc(url)}">${n(subject)}</a>`,
 
   // сообщение о счёте
   billTitle: (provider: string, from: string | null, to: string | null) =>
