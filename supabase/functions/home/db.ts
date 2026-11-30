@@ -130,6 +130,11 @@ export async function updateBill(id: string, patch: Partial<Bill>) {
   check(await db.from("home_bills").update(patch).eq("id", id));
 }
 
+export async function hasDriveFile(id: string): Promise<boolean> {
+  const r = check(await db.from("home_bills").select("id").eq("drive_file_id", id).limit(1).maybeSingle());
+  return !!r;
+}
+
 export async function hasGmail(id: string): Promise<boolean> {
   const r = check(await db.from("home_bills").select("id").eq("gmail_message_id", id).maybeSingle());
   return !!r;

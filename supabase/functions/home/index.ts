@@ -2,7 +2,7 @@
 // режимы: ?setup (разово), ?cron (раз в 30 минут), ?ingest (письма из gmail), POST от телеграма
 import * as D from "./db.ts";
 import { handleUpdate } from "./handlers.ts";
-import { ingest } from "./ingest.ts";
+import { ingest, ingestHistory } from "./ingest.ts";
 import { daily } from "./cron.ts";
 import { send, tg } from "./telegram.ts";
 import { localDate, localTime } from "./money.ts";
@@ -66,7 +66,8 @@ Deno.serve(async (req) => {
       return new Response("forbidden", { status: 403 });
     }
     try {
-      const r = await ingest(await req.json());
+      const body = await req.json();
+      const r = body?.history ? await ingestHistory(body) : await ingest(body);
       return json(r.body, r.status);
     } catch (e) {
       console.error("ingest", e);

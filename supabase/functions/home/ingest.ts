@@ -2,7 +2,7 @@
 import * as D from "./db.ts";
 import { parseBill, Transient } from "./claude.ts";
 import { publish } from "./bills.ts";
-import { addDays, cents, daysBetween, localDate } from "./money.ts";
+import { addDays, cents, comparable, daysBetween, localDate } from "./money.ts";
 import { fromBase64, send } from "./telegram.ts";
 import { T } from "./texts.ts";
 import { address, allowed, providerOf } from "./senders.ts";
@@ -18,6 +18,63 @@ export type Mail = {
   drive_file_id?: string | null;
   drive_url?: string | null;
 };
+
+// счет из архива на drive (разовый импорт истории): тип и дата берутся из имени файла
+export type ArchiveFile = {
+  history: true;
+  type: string;              // electricity_bill, water_bill, cablenet_wifi, refuse_tax_bill...
+  bill_date: string;         // YYYY-MM-DD из имени файла
+  pdf_base64: string;
+  drive_file_id: string;
+  drive_url?: string | null;
+};
+
+const TYPE_PROVIDER: Record<string, string> = {
+  electricity_bill: "EAC",
+  water_bill: "EOA",
+  cablenet_wifi: "Cablenet",
+  refuse_tax_bill: "мусор",
+};
+
+// история: сохраняем закрытым, в группу не пишем, никого не дергаем
+export async function ingestHistory(f: ArchiveFile): Promise<Result> {
+  if (!f.drive_file_id || !f.pdf_base64 || !/^\d{4}-\d{2}-\d{2}$/.test(f.bill_date ?? "")) {
+    return { status: 400, body: { error: "нужны drive_file_id, pdf_base64 и bill_date" } };
+  }
+  if (await D.hasDriveFile(f.drive_file_id)) return { status: 200, body: { status: "duplicate" } };
+  let parsed;
+  try {
+    parsed = await parseBill({ from: "архив", subject: f.type, date: f.bill_date, text: "", pdfBase64: f.pdf_base64 });
+  } catch (e) {
+    if (e instanceof Transient) return { status: 503, body: { error: String(e) } };
+    throw e;
+  }
+  const amount = typeof parsed.amount_eur === "number" ? cents(parsed.amount_eur) : null;
+  if (!amount || amount <= 0 || amount >= 2000) return { status: 200, body: { status: "unparsed", parsed } };
+  const provider = TYPE_PROVIDER[f.type] ?? parsed.provider ?? f.type;
+  const shared = provider === "Cablenet" && typeof parsed.shared_amount_eur === "number" && parsed.shared_amount_eur <= amount
+    ? cents(parsed.shared_amount_eur) : null;
+  const due = isoOrNull(parsed.due_date) ?? f.bill_date;
+  const periodEnd = isoOrNull(parsed.period_end);
+  const bill = await D.insertBill({
+    provider,
+    bill_number: parsed.bill_number ? `${parsed.bill_number}/${periodEnd ?? due}` : null,
+    bill_date: f.bill_date,
+    period_start: isoOrNull(parsed.period_start),
+    period_end: periodEnd,
+    amount_eur: amount,
+    shared_amount_eur: shared,
+    due_date: due,
+    is_direct_debit: !!parsed.is_direct_debit,
+    status: "settled",
+    paid_at: `${due}T12:00:00Z`,
+    drive_file_id: f.drive_file_id,
+    drive_url: f.drive_url ?? null,
+    raw: { parsed, history: true, type: f.type },
+  });
+  if (!bill) return { status: 200, body: { status: "duplicate" } };
+  return { status: 200, body: { status: "created", provider, amount } };
+}
 
 // ответ скрипту: status 200 — письмо можно пометить обработанным, 5xx — прислать ещё раз позже
 export type Result = { status: number; body: Record<string, unknown> };
@@ -71,8 +128,9 @@ export async function ingest(m: Mail): Promise<Result> {
   // «на 40% больше обычного»: сравниваем с последними тремя счетами, если их хотя бы два
   const prev = await D.lastBills(provider, mailDate, 3);
   if (prev.length >= 2) {
-    const avg = cents(prev.reduce((s, x) => s + x.amount_eur, 0) / prev.length);
-    const pct = Math.round((amount / avg - 1) * 100);
+    const avg = cents(prev.reduce((s, x) => s + comparable(x), 0) / prev.length);
+    const now = comparable({ provider, amount_eur: amount, shared_amount_eur: shared });
+    const pct = Math.round((now / avg - 1) * 100);
     if (pct >= 25) raw.bigger = { pct, avg };
   }
 

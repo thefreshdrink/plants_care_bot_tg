@@ -4,7 +4,7 @@ import type { Member } from "./db.ts";
 import { answer, b, edit, editKeyboard, esc, Keyboard, send, setIcons } from "./telegram.ts";
 import { T } from "./texts.ts";
 import * as B from "./bills.ts";
-import { addDays, cents, daysBetween, localDate, parseAmount, parseDate } from "./money.ts";
+import { addDays, cents, comparable, daysBetween, localDate, parseAmount, parseDate } from "./money.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -205,9 +205,10 @@ function historyText(list: Awaited<ReturnType<typeof D.billsSince>>, label: stri
   }
   const out = [T.historyHead(label)];
   for (const [prov, xs] of by) {
-    const sum = cents(xs.reduce((a, x) => a + x.amount_eur, 0));
-    out.push("", T.historyProvider(prov, xs.length, sum, cents(sum / xs.length)));
-    out.push(xs.map((x) => T.historyLine(x.bill_date!, x.amount_eur)).join(" · "));
+    // у cablenet в истории только wi-fi: мобильная связь алисы не общий расход
+    const sum = cents(xs.reduce((a, x) => a + comparable(x), 0));
+    out.push("", T.historyProvider(prov === "Cablenet" ? "Cablenet wi-fi" : prov, xs.length, sum, cents(sum / xs.length)));
+    out.push(xs.map((x) => T.historyLine(x.bill_date!, comparable(x))).join(" · "));
   }
   return out.join("\n");
 }

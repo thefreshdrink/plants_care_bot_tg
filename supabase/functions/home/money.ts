@@ -50,6 +50,10 @@ export function parseAmount(s: string): number | null {
   return isFinite(n) && n > 0 ? cents(n) : null;
 }
 
+// сумма, которая идет в историю и в сравнение «больше обычного»: у cablenet только wi-fi
+export const comparable = (b: { provider: string; amount_eur: number; shared_amount_eur: number | null }) =>
+  b.provider === "Cablenet" && b.shared_amount_eur ? b.shared_amount_eur : b.amount_eur;
+
 // ---------- дележ
 
 export type Absence = { member_id: number; start_date: string; end_date: string };

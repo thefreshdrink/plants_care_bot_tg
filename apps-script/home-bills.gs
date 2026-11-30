@@ -180,3 +180,70 @@ function install() {
   ScriptApp.newTrigger('pushBills').timeBased().everyMinutes(15).create();
   console.log('готово: pushBills будет запускаться раз в 15 минут');
 }
+
+// ---------- разовый импорт истории из архива на drive
+//
+// проходит по всем pdf в housing/<год>/ с именами вида ГГ/ММ/ДД_<тип>.pdf и отправляет их в бота
+// с пометкой «история»: бот сохраняет их закрытыми, в группу ничего не пишет.
+// за один запуск успевает около 30 файлов (у google лимит 6 минут). запускай importHistory,
+// пока в журнале не появится «готово». уже отправленные файлы второй раз не уходят.
+
+var NAME_RE = /^(\d\d)\/(\d\d)\/(\d\d)_(.+)\.pdf$/i;
+
+function archiveFiles_(cfg) {
+  var root = DriveApp.getFolderById(cfg.HOUSING_FOLDER_ID);
+  var out = [];
+  var years = root.getFolders();
+  while (years.hasNext()) {
+    var y = years.next();
+    if (!/^\d{4}$/.test(y.getName())) continue;
+    var files = y.getFiles();
+    while (files.hasNext()) {
+      var f = files.next();
+      var m = f.getName().match(NAME_RE);
+      if (m) out.push({ file: f, date: '20' + m[1] + '-' + m[2] + '-' + m[3], type: m[4].toLowerCase() });
+    }
+  }
+  out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  return out;
+}
+
+function importHistory() {
+  var started = Date.now();
+  var cfg = props_();
+  var p = PropertiesService.getScriptProperties();
+  var done = JSON.parse(p.getProperty('IMPORT_DONE') || '[]');
+  var all = archiveFiles_(cfg);
+  var todo = all.filter(function (x) { return done.indexOf(x.file.getId()) < 0; });
+  console.log('в архиве ' + all.length + ' файлов, осталось ' + todo.length);
+  var created = 0;
+  for (var i = 0; i < todo.length; i++) {
+    if (Date.now() - started > 5 * 60 * 1000) {
+      console.log('время вышло: отправлено ' + created + ', осталось ' + (todo.length - i) + '. запусти importHistory еще раз');
+      return;
+    }
+    var x = todo[i];
+    var res = UrlFetchApp.fetch(cfg.HOME_INGEST_URL, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-ingest-secret': cfg.HOME_INGEST_SECRET },
+      payload: JSON.stringify({
+        history: true,
+        type: x.type,
+        bill_date: x.date,
+        drive_file_id: x.file.getId(),
+        drive_url: x.file.getUrl(),
+        pdf_base64: Utilities.base64Encode(x.file.getBlob().getBytes()),
+      }),
+      muteHttpExceptions: true,
+    });
+    var code = res.getResponseCode();
+    console.log(x.date + ' ' + x.type + ' -> ' + code + ' ' + res.getContentText().slice(0, 200));
+    if (code === 200) {
+      done.push(x.file.getId());
+      p.setProperty('IMPORT_DONE', JSON.stringify(done));
+      created++;
+    }
+  }
+  console.log('готово: отправлено ' + created + '. если были ошибки (не 200), запусти importHistory еще раз, они повторятся');
+}
