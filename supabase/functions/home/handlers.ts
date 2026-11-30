@@ -81,7 +81,8 @@ async function onMessage(msg: Any) {
     case "help": return send(chat.id, T.help);
     case "bills": return bills(chat.id);
     case "debt": return debt(chat.id);
-    case "history": return history(chat.id);
+    case "history": return historyAsk(chat.id);
+    case "name": return rename(chat.id, me, args, from);
     case "add": return me.role === "owner" ? add(chat.id, args) : send(chat.id, T.ownerOnlyCmd);
     case "away": return away(chat.id, me, args);
   }
@@ -153,22 +154,37 @@ async function debt(chat: number) {
   return send(chat, out.join("\n"));
 }
 
-async function history(chat: number) {
-  const since = addDays(localDate(), -183);
-  const list = await D.billsSince(since);
-  if (!list.length) return send(chat, T.noHistory);
+// /history: сначала говорим, с какого числа есть данные, и спрашиваем срок кнопками
+async function historyAsk(chat: number) {
+  const first = await D.firstBillDate();
+  if (!first) return send(chat, T.noHistory);
+  return send(chat, T.historyAsk(first), [T.historyBtns.map(([label, v]) => b(label, `h:${v}`))]);
+}
+
+function historyText(list: Awaited<ReturnType<typeof D.billsSince>>, label: string): string {
+  if (!list.length) return T.historyEmpty(label);
   const by = new Map<string, typeof list>();
   for (const x of list) {
     if (!by.has(x.provider)) by.set(x.provider, []);
     by.get(x.provider)!.push(x);
   }
-  const out = [T.historyHead];
+  const out = [T.historyHead(label)];
   for (const [prov, xs] of by) {
     const sum = cents(xs.reduce((a, x) => a + x.amount_eur, 0));
     out.push("", T.historyProvider(prov, xs.length, sum, cents(sum / xs.length)));
     out.push(xs.map((x) => T.historyLine(x.bill_date!, x.amount_eur)).join(" · "));
   }
-  return send(chat, out.join("\n"));
+  return out.join("\n");
+}
+
+// /name алиса
+async function rename(chat: number, me: Member, args: string[], from: Any) {
+  const name = args.join(" ").trim().toLowerCase();
+  if (!name || name.length > 30) return send(chat, T.nameUsage);
+  const exists = (await D.members()).some((m) => m.telegram_id === me.telegram_id);
+  if (exists) await D.setName(me.telegram_id, name);
+  else await D.addMember({ telegram_id: from.id, name, role: me.role });
+  return send(chat, T.nameDone(name));
 }
 
 // ---------- /add EAC 62.40 12.12 [10.11-09.12 | 39.99]
@@ -258,6 +274,13 @@ async function onCallback(cb: Any) {
   const chat = cb.message?.chat?.id;
   const mid = cb.message?.message_id;
   const p = await B.people();
+
+  if (cmd === "h") {
+    await answer(cb.id);
+    const label = T.historyLabel(id);
+    const since = id === "all" ? "1900-01-01" : addDays(localDate(), -Math.round(Number(id) * 30.44));
+    return edit(chat, mid, historyText(await D.billsSince(since), label), undefined, false);
+  }
 
   if (cmd === "ab") {
     const ab = (await D.absences()).find((a) => a.id === id);

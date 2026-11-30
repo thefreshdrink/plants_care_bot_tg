@@ -19,6 +19,8 @@ export function localTime(at: Date = new Date(), tz = TZ): { h: number; m: numbe
 
 // «12.12»
 export const dm = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : "");
+// «12.12.2026»
+export const dmy = (iso: string) => `${dm(iso)}.${iso.slice(0, 4)}`;
 
 const ms = (iso: string) => Date.parse(iso + "T00:00:00Z");
 export const addDays = (iso: string, n: number) => new Date(ms(iso) + n * 86_400_000).toISOString().slice(0, 10);

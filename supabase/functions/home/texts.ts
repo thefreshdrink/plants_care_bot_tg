@@ -1,6 +1,6 @@
 // все тексты бота. поменяла слово здесь, и бот говорит по-новому
 import { esc } from "./telegram.ts";
-import { dm, eur } from "./money.ts";
+import { dm, dmy, eur } from "./money.ts";
 
 const n = (s: string) => esc(s);
 
@@ -32,16 +32,17 @@ export const T = {
   help:
     "<b>что я умею</b>\n" +
     "/bills: незакрытые счета\n" +
-    "/debt: кто сколько должен\n" +
-    "/history: суммы за полгода\n" +
+    "/debt: сколько осталось перевести\n" +
+    "/history: суммы по счетам за выбранный срок\n" +
     "/away 10.11 24.11: отметить поездку (день отъезда и день возвращения)\n" +
-    "/add EAC 62.40 12.12: добавить бумажный счёт\n" +
+    "/add EAC 62.40 12.12: добавить bill вручную\n" +
+    "/name алиса: как тебя называть\n" +
     "/setup: запомнить группу (пишет хозяйка в группе)\n" +
     "/join: присоединиться соседке (в группе, один раз)",
 
   // настройка
   setupInPrivate: "/setup нужно написать в группе, где живёт бот.",
-  setupDone: "запомнила эту группу. соседка, напиши /join.",
+  setupDone: "запомнила эту группу. чтобы добавиться, напиши /join.",
   groupMigrated: "группа стала супергруппой, запомнила новый адрес.",
   otherGroup: "это бот для одной квартиры, в этой группе я не работаю.",
   addedByOwner: "привет. напиши /setup, и я запомню эту группу.",
@@ -116,8 +117,13 @@ export const T = {
   upcomingLine: (p: string, fmSum: number) => `${n(p)}, доля ${eur(fmSum)}`,
 
   // /history
-  noHistory: "за полгода счетов нет.",
-  historyHead: "<b>за полгода</b>",
+  noHistory: "пока в боте нет ни одного счёта.",
+  historyAsk: (since: string) => `данные есть с ${dmy(since)}. за какой срок показать?`,
+  historyBtns: [["3 месяца", "3"], ["полгода", "6"], ["год", "12"], ["всё", "all"]] as [string, string][],
+  historyHead: (label: string) => `<b>${label}</b>`,
+  historyLabel: (months: string) =>
+    ({ "3": "за 3 месяца", "6": "за полгода", "12": "за год", "all": "за всё время" } as Record<string, string>)[months] ?? "",
+  historyEmpty: (label: string) => `${label} счетов нет.`,
   historyProvider: (p: string, count: number, sum: number, avg: number) =>
     `<b>${n(p)}</b>: ${count} ${plural(count, "счёт", "счёта", "счетов")}, ${eur(sum)}, в среднем ${eur(avg)}`,
   historyLine: (d: string, sum: number) => `${dm(d)} ${eur(sum)}`,
@@ -145,13 +151,18 @@ export const T = {
   awayDelBtn: (name: string, from: string, to: string) => `удалить: ${name} ${dm(from)}–${dm(to)}`,
   awayDeleted: "удалила",
   awayNoMember: "не знаю такого человека.",
+
+  // /name
+  nameUsage: "так: /name алиса. имя лучше по-русски, тогда я правильно его склоняю.",
+  nameDone: (name: string) => `хорошо, буду звать тебя ${n(name)}.`,
 };
 
 export const COMMANDS = [
   { command: "bills", description: "незакрытые счета" },
-  { command: "debt", description: "кто сколько должен" },
+  { command: "debt", description: "сколько осталось перевести" },
   { command: "away", description: "отметить поездку" },
-  { command: "history", description: "суммы за полгода" },
-  { command: "add", description: "добавить счёт вручную" },
-  { command: "help", description: "что я умею" },
+  { command: "history", description: "суммы по счетам" },
+  { command: "add", description: "добавить bill вручную" },
+  { command: "name", description: "как тебя называть" },
+  { command: "help", description: "что я умею :)" },
 ];

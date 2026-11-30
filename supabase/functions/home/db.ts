@@ -93,6 +93,16 @@ export async function billsSince(date: string): Promise<Bill[]> {
   return (check(await db.from("home_bills").select("*").gte("bill_date", date).order("bill_date")) ?? []).map(bill);
 }
 
+export async function firstBillDate(): Promise<string | null> {
+  const r = check(await db.from("home_bills").select("bill_date").not("bill_date", "is", null)
+    .order("bill_date").limit(1).maybeSingle());
+  return r?.bill_date ?? null;
+}
+
+export async function setName(id: number, name: string) {
+  check(await db.from("home_members").update({ name }).eq("telegram_id", id));
+}
+
 export async function lastBills(provider: string, before: string, limit = 3): Promise<Bill[]> {
   return (check(await db.from("home_bills").select("*").eq("provider", provider).lt("bill_date", before)
     .order("bill_date", { ascending: false }).limit(limit)) ?? []).map(bill);
