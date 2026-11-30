@@ -43,8 +43,9 @@ export async function billText(bill: Bill, p: People): Promise<string> {
 
   const out = [T.billTitle(bill.provider, bill.period_start, bill.period_end), T.billTotal(bill.amount_eur)];
   if (bill.provider === "Cablenet" && shared < bill.amount_eur) out.push(T.billWifi(shared));
-  // «с каждой по» только когда суммы правда равны, иначе честно пишем обе (€19,99 и €20,00)
-  if (Math.abs(ownerSum - fmSum) < 0.005 && !bill.split_note) out.push(T.billEach(fmSum));
+  // «с каждой по», когда суммы равны или отличаются на цент (тогда со знаком ≈)
+  const diff = Math.abs(ownerSum - fmSum);
+  if (diff <= 0.011 && !bill.split_note) out.push(T.billEach(fmSum, diff >= 0.005));
   else out.push(T.billUneven(p.owner.name, ownerSum, fmName(p), fmSum) + (bill.split_note ? ` (${bill.split_note})` : ""));
   out.push(bill.is_direct_debit ? T.billDebit(bill.due_date) : T.billDue(bill.due_date));
   if (bill.due_date_guessed) out.push(T.dueGuessed);

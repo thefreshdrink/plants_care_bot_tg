@@ -67,7 +67,8 @@ export const T = {
     `пришел счет <b>${n(provider)}</b>${from && to ? ` за ${period(from, to)}` : ""}`,
   billTotal: (amount: number) => `общая сумма <i>${eur(amount)}</i>`,
   billWifi: (sum: number) => `wi-fi <i>${eur(sum)}</i>`,
-  billEach: (each: number) => `с каждой по <i>${eur(each)}</i>`,
+  // approx: суммы отличаются на цент (€39,99 пополам), пишем «≈€20,00»
+  billEach: (each: number, approx = false) => `с каждой по <i>${approx ? "≈" : ""}${eur(each)}</i>`,
   billUneven: (owner: string, ownerSum: number, fm: string, fmSum: number) =>
     `${n(owner)} <i>${eur(ownerSum)}</i>, ${n(fm)} <i>${eur(fmSum)}</i>`,
   billDue: (due: string) => `срок оплаты до ${dm(due)}`,
