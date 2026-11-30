@@ -62,7 +62,6 @@ export async function billText(bill: Bill, p: People): Promise<string> {
   if (bill.status !== "new" && bill.paid_at) {
     out.push("", bill.is_direct_debit ? T.statusDebited(localDate(new Date(bill.paid_at))) : T.statusPaid(localDate(new Date(bill.paid_at))));
   }
-  if (bill.status === "settled") out.push(T.statusSettled);
   return out.join("\n");
 }
 

@@ -80,9 +80,8 @@ export const T = {
   awayNote: (name: string, k: number) => `${n(gen(name))} не было ${days(k)}`,
   bigger: (pct: number, avg: number) => `<i>это на ${pct}% больше обычного, в среднем ${eur(avg)}</i>`,
   driveLink: (url: string) => `<a href="${esc(url)}">файл на drive</a>`,
-  statusPaid: (d: string) => `💳 оплачено ${dm(d)}`,
-  statusDebited: (d: string) => `💳 списано ${dm(d)}`,
-  statusSettled: "✅ все закрыто",
+  statusPaid: (d: string) => `оплачено ${dm(d)}`,
+  statusDebited: (d: string) => `списано ${dm(d)}`,
 
   // кнопки
   btnPaid: "💳 оплатила",
@@ -95,7 +94,7 @@ export const T = {
     `${n(owner)} оплатила ${n(provider)}. ${n(fm)}, с тебя ${amt(sum, approx)}`,
   debited: (provider: string, fm: string, sum: number, approx = false) =>
     `${n(provider)} списался автоматически. ${n(fm)}, с тебя ${amt(sum, approx)}`,
-  fmSentMark: (fm: string) => `✅ ${n(fm)} перевела`,
+  fmSentMark: (fm: string) => `${n(fm)} перевела`,
 
   // напоминания
   remindPayHead: (owner: string) => `<b>${n(owner)}, пора оплатить</b>`,
