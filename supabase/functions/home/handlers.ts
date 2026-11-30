@@ -1,7 +1,7 @@
 // апдейты телеграма: команды, кнопки, добавление бота в группу
 import * as D from "./db.ts";
 import type { Member } from "./db.ts";
-import { answer, b, edit, editKeyboard, esc, Keyboard, send, setIcons, tg } from "./telegram.ts";
+import { answer, b, edit, editKeyboard, esc, Keyboard, send, setIcons } from "./telegram.ts";
 import { T } from "./texts.ts";
 import * as B from "./bills.ts";
 import { addDays, cents, daysBetween, localDate, parseAmount, parseDate } from "./money.ts";
@@ -27,16 +27,18 @@ const isGroup = (chat: Any) => chat?.type === "group" || chat?.type === "supergr
 // ---------- бота добавили или убрали из группы
 
 async function onMyChatMember(u: Any) {
+  // пишем в лог каждое изменение статуса бота в чатах: так видно, кто и что сделал
+  console.log("my_chat_member", JSON.stringify({
+    chat: u.chat?.id, type: u.chat?.type, from: u.from?.id,
+    old: u.old_chat_member?.status, new: u.new_chat_member?.status,
+  }));
   if (!isGroup(u.chat)) return;
   const status = u.new_chat_member?.status;
   if (status !== "member" && status !== "administrator") return;
-  if (u.from?.id !== D.OWNER_ID) {
-    // чужая группа: молча выходим, бот для одной квартиры
-    await tg("leaveChat", { chat_id: u.chat.id }).catch(() => {});
-    return;
-  }
+  // сам бот из групп не выходит: в чужих группах он просто не отвечает на команды (см. otherGroup).
+  // раньше он выходил, если его статус менял не владелец, и это выкинуло его из своей же группы
   const group = await D.groupId();
-  if (group !== u.chat.id) await send(u.chat.id, T.addedByOwner);
+  if (u.from?.id === D.OWNER_ID && group !== u.chat.id) await send(u.chat.id, T.addedByOwner);
 }
 
 // ---------- сообщения
