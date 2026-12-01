@@ -4,9 +4,9 @@ import * as D from "./db.ts";
 import { handleUpdate } from "./handlers.ts";
 import { ingest, ingestHistory } from "./ingest.ts";
 import { daily } from "./cron.ts";
-import { send, tg } from "./telegram.ts";
+import { send, setIcons, tg } from "./telegram.ts";
 import { localDate, localTime } from "./money.ts";
-import { COMMANDS, T } from "./texts.ts";
+import { COMMANDS, COMMANDS_OWNER, T } from "./texts.ts";
 
 const WEBHOOK_SECRET = Deno.env.get("HOME_WEBHOOK_SECRET") ?? "";
 const CRON_SECRET = Deno.env.get("HOME_CRON_SECRET") ?? "";
@@ -34,6 +34,7 @@ Deno.serve(async (req) => {
       allowed_updates: ["message", "callback_query", "my_chat_member"], drop_pending_updates: true,
     });
     await tg("setMyCommands", { commands: COMMANDS });
+    if (D.OWNER_ID) await tg("setMyCommands", { commands: COMMANDS_OWNER, scope: { type: "chat", chat_id: D.OWNER_ID } });
     const info = await tg("getWebhookInfo");
     const me = await tg("getMe");
     return json({ ok: true, bot: me.username, webhook: info.url, note: "готово: добавь бота в группу и напиши там /setup" });
@@ -67,6 +68,8 @@ Deno.serve(async (req) => {
     }
     try {
       const body = await req.json();
+      // премиум-эмодзи на кнопке [оплатила]: без этого новый счет приходил с пустой кнопкой
+      setIcons(await D.icons().catch(() => ({})));
       const r = body?.history ? await ingestHistory(body) : await ingest(body);
       return json(r.body, r.status);
     } catch (e) {

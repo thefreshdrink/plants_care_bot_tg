@@ -86,7 +86,7 @@ async function onMessage(msg: Any) {
 
   switch (cmd) {
     case "start":
-    case "help": return send(chat.id, T.help);
+    case "help": return send(chat.id, !isGroup(chat) && me.role === "owner" ? T.helpOwner : T.help);
     case "bills": return bills(chat.id);
     case "debt": return debt(chat.id);
     case "history": return historyAsk(chat.id);

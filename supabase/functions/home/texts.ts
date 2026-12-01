@@ -4,6 +4,11 @@ import { dm, dmy, eur } from "./money.ts";
 
 const n = (s: string) => esc(s);
 
+// как поставщик называется в сообщениях: непонятным аббревиатурам добавляем пояснение
+const LABELS: Record<string, string> = { EOA: "EOA (вода)" };
+export const label = (p: string) => LABELS[p] ?? p;
+const pv = (p: string) => n(label(p));
+
 export const plural = (k: number, one: string, few: string, many: string) => {
   const a = Math.abs(k) % 100, b = a % 10;
   if (a > 10 && a < 20) return many;
@@ -39,9 +44,13 @@ export const T = {
     "/history: суммы по счетам за выбранный срок\n" +
     "/away 10.11 24.11: отметить поездку (день отъезда и день возвращения)\n" +
     "/name алиса: как тебя называть\n" +
-    "/icons: премиум-эмодзи на кнопках (в личке, для хозяйки)\n" +
     "/setup: запомнить группу (пишет хозяйка в группе)\n" +
     "/join: для flatmate, чтобы присоединиться (в группе, один раз)",
+
+  // в личке у хозяйки: то же плюс /icons
+  get helpOwner() {
+    return this.help + "\n/icons: премиум-эмодзи на кнопках";
+  },
 
   // настройка
   setupInPrivate: "/setup нужно написать в группе, где живет бот.",
@@ -55,7 +64,7 @@ export const T = {
   joinDone: (name: string) => `${n(name)}, добро пожаловать :)\nкак тебя называть? напиши /name и имя, например /name ариша`,
   notMember: "ты не в списке. flatmate нужно один раз написать /join.",
   noGroupForBill: (provider: string) =>
-    `пришел счет ${n(provider)}, сохранила, но группа не настроена. напиши /setup в группе, и я его туда пришлю.`,
+    `пришел счет ${pv(provider)}, сохранила, но группа не настроена. напиши /setup в группе, и я его туда пришлю.`,
 
   // разбор писем
   // тема письма ссылкой на само письмо: так номер в теме не превращается в «позвонить»
@@ -67,7 +76,7 @@ export const T = {
 
   // сообщение о счете
   billTitle: (provider: string, from: string | null, to: string | null) =>
-    `пришел счет <b>${n(provider)}</b>${from && to ? ` за ${period(from, to)}` : ""}`,
+    `пришел счет <b>${pv(provider)}</b>${from && to ? ` за ${period(from, to)}` : ""}`,
   billTotal: (amount: number) => `общая сумма <i>${eur(amount)}</i>`,
   billWifi: (sum: number) => `wi-fi <i>${eur(sum)}</i>`,
   // approx: суммы отличаются на цент (€39,99 пополам), пишем «≈€20,00»
@@ -85,24 +94,24 @@ export const T = {
 
   // кнопки
   btnPaid: "оплатила",
-  btnPaidOf: (p: string) => `оплатила ${p}`,
+  btnPaidOf: (p: string) => `оплатила ${label(p)}`,
   btnSent: "перевела",
-  btnSentOf: (p: string) => `перевела ${p}`,
+  btnSentOf: (p: string) => `перевела ${label(p)}`,
 
   // шаги после кнопок
   ownerPaid: (owner: string, provider: string, fm: string, sum: number, approx = false) =>
-    `${n(owner)} оплатила ${n(provider)}. ${n(fm)}, с тебя ${amt(sum, approx)}`,
+    `${n(owner)} оплатила ${pv(provider)}. ${n(fm)}, с тебя ${amt(sum, approx)}`,
   debited: (provider: string, fm: string, sum: number, approx = false) =>
-    `${n(provider)} списался автоматически. ${n(fm)}, с тебя ${amt(sum, approx)}`,
+    `${pv(provider)} списался автоматически. ${n(fm)}, с тебя ${amt(sum, approx)}`,
   fmSentMark: (fm: string) => `✨ ${n(fm)} перевела`,
 
   // напоминания
   remindPayHead: (owner: string) => `<b>${n(owner)}, пора оплатить</b>`,
   remindPayLine: (provider: string, sum: number, left: number, due: string) =>
-    `${n(provider)} ${eur(sum)}, ` +
+    `${pv(provider)} ${eur(sum)}, ` +
     (left > 0 ? `срок через ${days(left)} (${dm(due)})` : left === 0 ? "срок сегодня" : `просрочен на ${days(-left)}`),
   remindSendHead: (fm: string, owner: string) => `<b>${n(fm)}, переведи ${n(dat(owner))}</b>`,
-  remindSendLine: (provider: string, sum: number, approx = false) => `${n(provider)} ${amt(sum, approx)}`,
+  remindSendLine: (provider: string, sum: number, approx = false) => `${pv(provider)} ${amt(sum, approx)}`,
   total: (sum: number, approx = false) => `всего ${amt(sum, approx)}`,
 
   // аренда
@@ -113,16 +122,16 @@ export const T = {
   noOpenBills: "незакрытых счетов нет.",
   billsHead: "<b>незакрытые счета</b>",
   billLineNew: (p: string, sum: number, due: string, dd: boolean) =>
-    `${n(p)} ${eur(sum)}: ${dd ? "спишется" : "оплатить до"} ${dm(due)}`,
+    `${pv(p)} ${eur(sum)}: ${dd ? "спишется" : "оплатить до"} ${dm(due)}`,
   billLinePaid: (p: string, fm: string, sum: number, approx = false) =>
-    `${n(p)}: оплачен, ждем перевод от ${n(gen(fm))}, ${amt(sum, approx)}`,
+    `${pv(p)}: оплачен, ждем перевод от ${n(gen(fm))}, ${amt(sum, approx)}`,
 
   // /debt
   noDebt: (fm: string) => `${n(fm)} сейчас ничего не должна.`,
   debtHead: (fm: string, sum: number, approx = false) => `<b>${n(fm)} должна ${amt(sum, approx)}</b>`,
-  debtLine: (p: string, sum: number, approx = false) => `${n(p)} ${amt(sum, approx)}`,
+  debtLine: (p: string, sum: number, approx = false) => `${pv(p)} ${amt(sum, approx)}`,
   upcomingHead: "еще не оплачены:",
-  upcomingLine: (p: string, fmSum: number, approx = false) => `${n(p)}, доля ${amt(fmSum, approx)}`,
+  upcomingLine: (p: string, fmSum: number, approx = false) => `${pv(p)}, доля ${amt(fmSum, approx)}`,
 
   // /history
   noHistory: "пока в боте нет ни одного счета.",
@@ -133,7 +142,7 @@ export const T = {
     ({ "3": "за 3 месяца", "6": "за полгода", "12": "за год", "all": "за все время" } as Record<string, string>)[months] ?? "",
   historyEmpty: (label: string) => `${label} счетов нет.`,
   historyProvider: (p: string, count: number, sum: number, avg: number) =>
-    `<b>${n(p)}</b>: ${count} ${plural(count, "счет", "счета", "счетов")}, ${eur(sum)}, в среднем ${eur(avg)}`,
+    `<b>${pv(p)}</b>: ${count} ${plural(count, "счет", "счета", "счетов")}, ${eur(sum)}, в среднем ${eur(avg)}`,
   historyLine: (d: string, sum: number) => `${dm(d)} ${eur(sum)}`,
 
   // /add
@@ -151,8 +160,8 @@ export const T = {
   awayDone: (name: string, from: string, to: string, k: number) =>
     `записала: ${n(gen(name))} нет дома ${dm(from)}–${dm(to)}, ${days(k)}`,
   awayRecalc: (p: string, from: string, to: string, fm: string, sum: number) =>
-    `пересчитала ${n(p)} за ${period(from, to)}: ${n(fm)} ${eur(sum)}`,
-  awayLocked: (p: string, from: string, to: string) => `${n(p)} за ${period(from, to)} уже переведен, его не пересчитываю`,
+    `пересчитала ${pv(p)} за ${period(from, to)}: ${n(fm)} ${eur(sum)}`,
+  awayLocked: (p: string, from: string, to: string) => `${pv(p)} за ${period(from, to)} уже переведен, его не пересчитываю`,
   awayNone: "поездок не отмечено.",
   awayHead: "<b>поездки</b>",
   awayLine: (name: string, from: string, to: string, k: number) => `${n(name)}: ${dm(from)}–${dm(to)}, ${days(k)}`,
@@ -174,12 +183,18 @@ export const T = {
   iconsResetBtn: "убрать все",
 };
 
+// меню команд для всех. /icons видна только хозяйке в личке (COMMANDS_OWNER)
 export const COMMANDS = [
   { command: "bills", description: "незакрытые счета" },
   { command: "debt", description: "сколько осталось перевести" },
   { command: "away", description: "отметить поездку" },
   { command: "history", description: "суммы по счетам" },
   { command: "name", description: "как тебя называть" },
-  { command: "icons", description: "премиум-эмодзи на кнопках" },
   { command: "help", description: "что я умею :)" },
+];
+
+export const COMMANDS_OWNER = [
+  ...COMMANDS.slice(0, -1),
+  { command: "icons", description: "премиум-эмодзи на кнопках" },
+  COMMANDS[COMMANDS.length - 1],
 ];
