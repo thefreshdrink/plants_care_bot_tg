@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     return json({ ok: true, bot: me.username, webhook: info.url, note: "готово: добавь бота в группу и напиши там /setup" });
   }
 
-  // 2. крон раз в 30 минут. работает только в 07:30–07:59 по никосии и один раз в день.
+  // 2. крон раз в 30 минут. работает только в 10:30–10:59 по никосии и один раз в день.
   //    &force=1 запускает обход сразу (для проверки), дату последнего запуска при этом не трогает
   if (url.searchParams.has("cron")) {
     if (!CRON_SECRET || req.headers.get("x-cron-secret") !== CRON_SECRET) return new Response("forbidden", { status: 403 });
@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     const today = localDate();
     const { h, m } = localTime();
     if (!force) {
-      if (h !== 7 || m < 30) return json({ ok: true, skipped: "не время" });
+      if (h !== 10 || m < 30) return json({ ok: true, skipped: "не время" });
       if ((await D.getSetting("last_cron_on")) === today) return json({ ok: true, skipped: "сегодня уже было" });
       await D.setSetting("last_cron_on", today);
     }

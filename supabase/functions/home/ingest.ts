@@ -5,7 +5,7 @@ import { publish } from "./bills.ts";
 import { addDays, cents, comparable, daysBetween, localDate } from "./money.ts";
 import { fromBase64, send } from "./telegram.ts";
 import { T } from "./texts.ts";
-import { address, allowed, providerOf } from "./senders.ts";
+import { address, allowed, providerFromSubject, providerOf } from "./senders.ts";
 
 export type Mail = {
   gmail_message_id: string;
@@ -112,7 +112,7 @@ export async function ingest(m: Mail): Promise<Result> {
     return { status: 200, body: { status: "unparsed", parsed } };
   }
 
-  const provider = providerOf(m.from) ?? parsed.provider ?? "счет";
+  const provider = providerOf(m.from) ?? providerFromSubject(m.subject ?? "") ?? parsed.provider ?? "счет";
   const raw: Record<string, unknown> = { parsed, from: m.from, subject: m.subject };
   let shared: number | null = null;
   if (provider === "Cablenet") {

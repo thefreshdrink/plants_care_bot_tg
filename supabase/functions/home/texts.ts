@@ -106,6 +106,10 @@ export const T = {
   remindSendLine: (provider: string, sum: number, approx = false) => `${n(provider)} ${amt(sum, approx)}`,
   total: (sum: number, approx = false) => `всего ${amt(sum, approx)}`,
 
+  // аренда
+  rentRemind: (on: string, each: number) =>
+    `<b>${dm(on)} платим за квартиру</b>\nготовим наличку: с каждой по <i>${eur(each)}</i>`,
+
   // /bills
   noOpenBills: "незакрытых счетов нет.",
   billsHead: "<b>незакрытые счета</b>",

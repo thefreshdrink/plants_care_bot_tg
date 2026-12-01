@@ -1,9 +1,23 @@
-// утренний обход: автосписания, напоминания алисе об оплате и соседке о переводе
+// обход в 10:30: аренда, автосписания, напоминания алисе об оплате и соседке о переводе
 import * as D from "./db.ts";
 import * as B from "./bills.ts";
 import { b, Keyboard, send, setIcons } from "./telegram.ts";
 import { addDays, cents, daysBetween, localDate } from "./money.ts";
 import { T } from "./texts.ts";
+
+// аренда по контракту: €850 в месяц, платим 5-го числа. поменять можно без деплоя,
+// через home_settings: rent_total и rent_day
+const RENT_TOTAL = 850;
+const RENT_DAY = 5;
+
+// ближайшее число day, начиная с today (в этом месяце или в следующем)
+function nextDay(today: string, day: number): string {
+  const pad = (k: number) => String(k).padStart(2, "0");
+  const [y, m] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  const here = `${y}-${pad(m)}-${pad(day)}`;
+  if (here >= today) return here;
+  return m === 12 ? `${y + 1}-01-${pad(day)}` : `${y}-${pad(m + 1)}-${pad(day)}`;
+}
 
 export async function daily(today = localDate()): Promise<Record<string, number>> {
   const group = await D.groupId();
@@ -11,6 +25,16 @@ export async function daily(today = localDate()): Promise<Record<string, number>
   setIcons(await D.icons().catch(() => ({})));
   await B.publishPending();
   const p = await B.people();
+
+  // 0. аренда: за 2 дня до дня оплаты напоминаем в группе приготовить наличку
+  const rentDay = Number(await D.getSetting("rent_day") ?? RENT_DAY);
+  const rentTotal = Number(await D.getSetting("rent_total") ?? RENT_TOTAL);
+  const rentOn = nextDay(today, rentDay);
+  let rent = 0;
+  if (daysBetween(today, rentOn) === 2) {
+    await send(group, T.rentRemind(rentOn, cents(rentTotal * (p.flatmate?.share ?? 0.5))));
+    rent = 1;
+  }
 
   // 1. автосписание: в день срока счёт сам становится оплаченным
   let debited = 0;
@@ -59,5 +83,5 @@ export async function daily(today = localDate()): Promise<Record<string, number>
       reminded = due.length;
     }
   }
-  return { debited, pay: toPay.length, send: reminded };
+  return { rent, debited, pay: toPay.length, send: reminded };
 }

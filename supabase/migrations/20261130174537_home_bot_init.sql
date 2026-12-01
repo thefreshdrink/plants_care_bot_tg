@@ -79,7 +79,7 @@ alter table public.home_processed_updates enable row level security;
 revoke all on table public.home_settings, public.home_members, public.home_bills, public.home_shares,
   public.home_absences, public.home_processed_updates from anon, authenticated;
 
--- крон раз в 30 минут. функция сама решает, пора ли (окно 07:30–07:59 по никосии, раз в день).
+-- крон раз в 30 минут. функция сама решает, пора ли (окно 10:30–10:59 по никосии, раз в день).
 -- секрет берётся из vault по имени home_cron_secret, в git его нет
 select cron.schedule('home-bot', '4,34 * * * *', $cron$
   select net.http_post(

@@ -19,3 +19,13 @@ export function providerOf(from: string): string | null {
   if (domain.endsWith("eoalemesos.org.cy")) return "EOA";
   return null;
 }
+
+// скан, который алиса переслала себе сама: поставщика берем из темы письма («EAC», «вода», «мусор»)
+export function providerFromSubject(subject: string): string | null {
+  const s = subject.toLowerCase();
+  if (/\beac\b|электр|свет/.test(s)) return "EAC";
+  if (/\beoa\b|вод[аы]|water/.test(s)) return "EOA";
+  if (/cablenet|wi-?fi|интернет/.test(s)) return "Cablenet";
+  if (/мусор|refuse/.test(s)) return "мусор";
+  return null;
+}

@@ -12,10 +12,20 @@
  *   HOME_INGEST_SECRET    тот же, что в supabase
  *   HOUSING_FOLDER_ID     106n8GnunNxPYrdMw-xLePcXChQ_KNsIW
  *   SENDER_TYPES          {"eac.com.cy":"electricity_bill","cablenetcy.net":"cablenet_wifi","eoalemesos.org.cy":"water_bill"}
- *   HOME_ALLOWED_SENDERS  eac.com.cy,cablenetcy.net,no-reply-waterbill@eoalemesos.org.cy
+ *   HOME_ALLOWED_SENDERS  eac.com.cy,cablenetcy.net,no-reply-waterbill@eoalemesos.org.cy,<твой адрес>
+ *   MANUAL_TO             (необязательно) адрес для сканов, например <имя>+bills@gmail.com.
+ *                         письма на него скрипт берет без ярлыка. в теме пиши, что это: EAC, вода, мусор, cablenet
  */
 
 var QUERY = 'label:home_bills -label:home_bills/processed newer_than:30d';
+
+// запрос с учетом адреса для сканов: письма на него берем и без ярлыка
+function query_() {
+  var manual = (PropertiesService.getScriptProperties().getProperty('MANUAL_TO') || '').trim();
+  return manual
+    ? '{label:home_bills to:' + manual + '} -label:home_bills/processed newer_than:30d'
+    : QUERY;
+}
 var DONE_LABEL = 'home_bills/processed';
 var TZ = 'Asia/Nicosia';
 
@@ -56,6 +66,21 @@ function typeOf_(addr, cfg) {
     if (matches_(addr, keys[i].toLowerCase())) return cfg.types[keys[i]];
   }
   return 'bill';
+}
+
+// тип для скана, который пришел от тебя самой: по слову в теме
+function typeFromSubject_(subject) {
+  var s = subject.toLowerCase();
+  if (/\beac\b|электр|свет/.test(s)) return 'electricity_bill';
+  if (/\beoa\b|вод[аы]|water/.test(s)) return 'water_bill';
+  if (/cablenet|wi-?fi|интернет/.test(s)) return 'cablenet_wifi';
+  if (/мусор|refuse/.test(s)) return 'refuse_tax_bill';
+  return 'bill';
+}
+
+function fileType_(msg, addr, cfg) {
+  var t = typeOf_(addr, cfg);
+  return t === 'bill' ? typeFromSubject_(msg.getSubject()) : t;
 }
 
 // сам счёт среди вложений. у EAC их три pdf: «045 495 1248.pdf» (счёт), «Bill Back Page.pdf»
@@ -125,7 +150,7 @@ function pushBills() {
   try {
     var cfg = props_();
     var done = GmailApp.getUserLabelByName(DONE_LABEL) || GmailApp.createLabel(DONE_LABEL);
-    var threads = GmailApp.search(QUERY, 0, 20);
+    var threads = GmailApp.search(query_(), 0, 20);
     threads.forEach(function (thread) {
       var ok = true;
       thread.getMessages().forEach(function (msg) {
@@ -137,7 +162,7 @@ function pushBills() {
             return;
           }
           var pdf = pickPdf_(msg);
-          var drive = pdf ? saveToDrive_(pdf, msg.getDate(), typeOf_(addr, cfg), cfg) : null;
+          var drive = pdf ? saveToDrive_(pdf, msg.getDate(), fileType_(msg, addr, cfg), cfg) : null;
           var r = send_(msg, pdf, drive, cfg);
           console.log(msg.getSubject() + ' -> ' + r.code + ' ' + r.body);
           if (r.code !== 200) ok = false;
@@ -157,12 +182,12 @@ function pushBills() {
 function dryRun() {
   var cfg = props_();
   DriveApp.getFolderById(cfg.HOUSING_FOLDER_ID); // упадёт, если нет доступа к папке
-  GmailApp.search(QUERY, 0, 20).forEach(function (thread) {
+  GmailApp.search(query_(), 0, 20).forEach(function (thread) {
     thread.getMessages().forEach(function (msg) {
       var addr = address_(msg.getFrom());
       var pdf = pickPdf_(msg);
       var name = Utilities.formatDate(msg.getDate(), TZ, 'yyyy') + '/' +
-        Utilities.formatDate(msg.getDate(), TZ, 'yy/MM/dd') + '_' + typeOf_(addr, cfg) + '.pdf';
+        Utilities.formatDate(msg.getDate(), TZ, 'yy/MM/dd') + '_' + fileType_(msg, addr, cfg) + '.pdf';
       console.log([
         msg.getSubject(),
         'от ' + addr + (isAllowed_(addr, cfg) ? '' : ' (не в списке, пропущу)'),
