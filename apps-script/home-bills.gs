@@ -122,6 +122,21 @@ function saveToDrive_(pdf, date, type, cfg) {
   return { id: file.getId(), url: file.getUrl(), name: name };
 }
 
+// бот ответил датой счета (bill_date: YYYY-MM-DD). файл получает имя ГГ/ММ/ДД_<тип>.pdf и папку года по ней
+function renameByBillDate_(drive, body, cfg) {
+  var d;
+  try { d = JSON.parse(body).bill_date; } catch (e) { return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return;
+  var file = DriveApp.getFileById(drive.id);
+  var type = drive.name.replace(/^\d\d\/\d\d\/\d\d_/, '');
+  var name = d.slice(2, 4) + '/' + d.slice(5, 7) + '/' + d.slice(8, 10) + '_' + type;
+  if (file.getName() === name) return;
+  var root = DriveApp.getFolderById(cfg.HOUSING_FOLDER_ID);
+  file.setName(name);
+  file.moveTo(yearFolder_(root, d.slice(0, 4)));
+  console.log('  файл на drive: ' + name);
+}
+
 function send_(msg, pdf, drive, cfg) {
   var payload = {
     gmail_message_id: msg.getId(),
@@ -165,6 +180,8 @@ function pushBills() {
           var drive = pdf ? saveToDrive_(pdf, msg.getDate(), fileType_(msg, addr, cfg), cfg) : null;
           var r = send_(msg, pdf, drive, cfg);
           console.log(msg.getSubject() + ' -> ' + r.code + ' ' + r.body);
+          // свой скан: бот прочитал дату самого счета, переименовываем файл на drive под нее
+          if (r.code === 200 && drive && typeOf_(addr, cfg) === 'bill') renameByBillDate_(drive, r.body, cfg);
           if (r.code !== 200) ok = false;
         } catch (e) {
           console.error(msg.getSubject() + ': ' + e);

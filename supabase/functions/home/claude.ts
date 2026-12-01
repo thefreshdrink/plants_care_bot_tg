@@ -11,6 +11,7 @@ export type Parsed = {
   amount_eur: number | null;
   shared_amount_eur: number | null;
   due_date: string | null;
+  issue_date: string | null;
   is_direct_debit: boolean | null;
 };
 
@@ -31,9 +32,10 @@ const SCHEMA = {
       description: "только для cablenet: сумма строк домашнего интернета (в названии internet) с ндс. для других поставщиков null",
     },
     due_date: { type: ["string", "null"], description: "срок оплаты, YYYY-MM-DD" },
+    issue_date: { type: ["string", "null"], description: "дата выставления счета (bill date / issue date / ημερομηνία έκδοσης), YYYY-MM-DD" },
     is_direct_debit: { type: ["boolean", "null"], description: "true, если в счёте сказано, что он спишется автоматически (direct debit, άμεση χρέωση)" },
   },
-  required: ["is_bill", "provider", "bill_number", "period_start", "period_end", "amount_eur", "shared_amount_eur", "due_date", "is_direct_debit"],
+  required: ["is_bill", "provider", "bill_number", "period_start", "period_end", "amount_eur", "shared_amount_eur", "due_date", "issue_date", "is_direct_debit"],
 };
 
 const SYSTEM =

@@ -38,7 +38,6 @@ export const T = {
     "/debt: сколько осталось перевести\n" +
     "/history: суммы по счетам за выбранный срок\n" +
     "/away 10.11 24.11: отметить поездку (день отъезда и день возвращения)\n" +
-    "/add EAC 62.40 12.12: добавить bill вручную\n" +
     "/name алиса: как тебя называть\n" +
     "/icons: премиум-эмодзи на кнопках (в личке, для хозяйки)\n" +
     "/setup: запомнить группу (пишет хозяйка в группе)\n" +
@@ -180,7 +179,6 @@ export const COMMANDS = [
   { command: "debt", description: "сколько осталось перевести" },
   { command: "away", description: "отметить поездку" },
   { command: "history", description: "суммы по счетам" },
-  { command: "add", description: "добавить bill вручную" },
   { command: "name", description: "как тебя называть" },
   { command: "icons", description: "премиум-эмодзи на кнопках" },
   { command: "help", description: "что я умею :)" },

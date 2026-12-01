@@ -112,6 +112,12 @@ export async function ingest(m: Mail): Promise<Result> {
     return { status: 200, body: { status: "unparsed", parsed } };
   }
 
+  // скан, который алиса прислала сама: дата счета берется из самого счета, а не из даты письма.
+  // по ней скрипт переименует файл на drive, чтобы он назывался как остальные
+  const issue = isoOrNull(parsed.issue_date);
+  const manual = !providerOf(m.from);
+  const billDate = manual && issue && daysBetween(issue, mailDate) >= 0 && daysBetween(issue, mailDate) <= 400 ? issue : mailDate;
+
   const provider = providerOf(m.from) ?? providerFromSubject(m.subject ?? "") ?? parsed.provider ?? "счет";
   const raw: Record<string, unknown> = { parsed, from: m.from, subject: m.subject };
   let shared: number | null = null;
@@ -126,7 +132,7 @@ export async function ingest(m: Mail): Promise<Result> {
   }
 
   // «на 40% больше обычного»: сравниваем с последними тремя счетами, если их хотя бы два
-  const prev = await D.lastBills(provider, mailDate, 3);
+  const prev = await D.lastBills(provider, billDate, 3);
   if (prev.length >= 2) {
     const avg = cents(prev.reduce((s, x) => s + comparable(x), 0) / prev.length);
     const now = comparable({ provider, amount_eur: amount, shared_amount_eur: shared });
@@ -143,7 +149,7 @@ export async function ingest(m: Mail): Promise<Result> {
     provider,
     bill_number: billKey,
     gmail_message_id: m.gmail_message_id,
-    bill_date: mailDate,
+    bill_date: billDate,
     period_start: isoOrNull(parsed.period_start),
     period_end: isoOrNull(parsed.period_end),
     amount_eur: amount,
@@ -158,7 +164,7 @@ export async function ingest(m: Mail): Promise<Result> {
   if (!bill) return { status: 200, body: { status: "duplicate" } };
 
   const pdf = m.pdf_base64
-    ? { bytes: fromBase64(m.pdf_base64), name: `${provider}_${mailDate}.pdf` }
+    ? { bytes: fromBase64(m.pdf_base64), name: `${provider}_${billDate}.pdf` }
     : undefined;
   let posted = false;
   try {
@@ -169,5 +175,5 @@ export async function ingest(m: Mail): Promise<Result> {
     console.error("publish", bill.id, e);
     await tellOwner(T.error(e));
   }
-  return { status: 200, body: { status: "created", bill_id: bill.id, posted } };
+  return { status: 200, body: { status: "created", bill_id: bill.id, posted, bill_date: billDate } };
 }
