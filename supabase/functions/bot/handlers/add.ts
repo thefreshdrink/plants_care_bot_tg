@@ -2,7 +2,7 @@
 import * as tgm from "../telegram.ts";
 import { b, edit, esc, Keyboard, send, typing } from "../telegram.ts";
 import * as D from "../db.ts";
-import type { Plant, User } from "../db.ts";
+import type { User } from "../db.ts";
 import * as C from "../claude.ts";
 import { plantnetEnabled, plantnetIdentify } from "../plantnet.ts";
 import { T } from "../texts.ts";
