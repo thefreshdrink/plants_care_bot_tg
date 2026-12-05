@@ -52,7 +52,6 @@ async function callStream(body: Record<string, unknown>, onText: (t: string) => 
 }
 
 const imageBlock = (i: Img) => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.base64 } });
-const text = (j: any) => (j.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
 
 // структурированный ответ: заставляем модель вызвать «инструмент» с нужной схемой
 async function structured<T>(system: string, content: any[], name: string, schema: Record<string, unknown>, maxTokens = 1500): Promise<T> {
