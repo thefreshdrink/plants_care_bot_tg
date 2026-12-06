@@ -69,6 +69,7 @@ async function run(
   data: string,
   f: (sent: Sent[], writes: Write[]) => void,
   plant: Partial<Plant> | null = null,
+  markup?: { text: string; callback_data: string }[][],
 ) {
   const writes: Write[] = [];
   fakeDb(session, plant, writes);
@@ -84,7 +85,8 @@ async function run(
     return Promise.resolve(new Response(JSON.stringify(j), { status: 200 }));
   }) as typeof fetch;
   try {
-    await onCallback(user, 100, { id: "cb1", data, message: { message_id: 42 } });
+    const message = markup ? { message_id: 42, reply_markup: { inline_keyboard: markup } } : { message_id: 42 };
+    await onCallback(user, 100, { id: "cb1", data, message });
     f(sent, writes);
   } finally {
     globalThis.fetch = orig;
@@ -244,3 +246,131 @@ for (
     }, full({ water_every_days: every, water_winter_days: winter }));
   });
 }
+
+// ---------- бэклог 54: кнопки, которые до сих пор не проверялись
+
+Deno.test("f: подкормка — дата в растение, событие feed, ответ «подкормлено», карточка", async () => {
+  const before = Date.now();
+  await run(idle, "f:p1", (sent, ws) => {
+    const upd = of(ws, "plants", "update");
+    assertEquals(Object.keys(upd[0].row), ["last_fed_at"]);
+    const at = Date.parse(upd[0].row.last_fed_at);
+    assert(at >= before && at <= Date.now() + 1000, upd[0].row.last_fed_at);
+    const ev = of(ws, "events", "insert");
+    assertEquals(ev.map((w) => [w.row.plant_id, w.row.kind]), [["p1", "feed"]]);
+    assertEquals(answers(sent)[0].body.text, T.fed("фикус"));
+    // открылась карточка в том же сообщении
+    assert(edits(sent).some((e) => e.body.message_id === 42));
+  }, full());
+});
+
+Deno.test("fd: подкормка из сводки — кнопка уходит из клавиатуры, остальное на месте", async () => {
+  const kb = [
+    [{ text: "подкормить фикус", callback_data: "fd:p1" }],
+    [{ text: "полито фикус", callback_data: "wd:p1" }],
+    [{ text: "сад", callback_data: "list" }],
+  ];
+  await run(idle, "fd:p1", (sent, ws) => {
+    assertEquals(of(ws, "events", "insert")[0].row.kind, "feed");
+    const k = sent.find((s) => s.method === "editMessageReplyMarkup");
+    assert(k);
+    assertEquals(buttons(k), ["wd:p1", "list"]);
+    assertEquals(edits(sent).length, 0); // текст сводки не трогается
+  }, full(), kb);
+});
+
+// растения уже нет (убрали из сада в другом сообщении): кнопка только снимает часики
+for (const data of ["f:p1", "fd:p1", "w:p1", "wd:p1", "wn:p1", "wdn:p1", "more:p1", "less:p1", "ed:p1", "pho:p1"]) {
+  Deno.test(`${data} для пропавшего растения: только ответ, ничего не пишется`, async () => {
+    await run(idle, data, (sent, ws) => {
+      assertEquals(sent.map((s) => s.method), ["answerCallbackQuery"]);
+      assertEquals(ws.length, 0);
+    }, null);
+  });
+}
+
+Deno.test("hq: быстрая заметка пишется в историю, ответ «записала»", async () => {
+  await run(idle, "hq:p1:1", (sent, ws) => {
+    const ev = of(ws, "events", "insert");
+    assertEquals(ev.map((w) => [w.row.plant_id, w.row.kind, w.row.note]), [["p1", "note", "подрезано"]]);
+    assertEquals(answers(sent)[0].body.text, "записала: подрезано");
+  }, full());
+});
+
+Deno.test("hq с неизвестным номером заметки: только ответ", async () => {
+  await run(idle, "hq:p1:9", (sent, ws) => {
+    assertEquals(sent.map((s) => s.method), ["answerCallbackQuery"]);
+    assertEquals(ws.length, 0);
+  }, full());
+});
+
+Deno.test("dg: ждём фото проблемы для этого растения, просьба новым сообщением", async () => {
+  await run(idle, "dg:p1", (sent, ws) => {
+    assertEquals(sessionsSaved(ws), [{ state: "await_diag_photo", data: { plant_id: "p1" } }]);
+    const m = sent.filter((s) => s.method === "sendMessage");
+    assertEquals(m.length, 1);
+    assertEquals(m[0].body.text, T.diagnosePhoto("фикус"));
+  }, full());
+});
+
+Deno.test("dgp без фото в сессии: только ответ, без «смотрю…»", async () => {
+  await run(idle, "dgp:p1", (sent, ws) => {
+    assertEquals(sent.map((s) => s.method), ["answerCallbackQuery"]);
+    assertEquals(ws.length, 0);
+  });
+});
+
+Deno.test("pho: крупное фото растения с подписью и кнопкой назад", async () => {
+  await run(idle, "pho:p1", (sent) => {
+    const ph = sent.filter((s) => s.method === "sendPhoto");
+    assertEquals(ph.length, 1);
+    assertEquals(ph[0].body.photo, "FILE1");
+    assertEquals(ph[0].body.caption, "<b>фикус</b>");
+    assertEquals(buttons(ph[0]), ["p:p1"]);
+  }, full({ photo_file_id: "FILE1" }));
+});
+
+Deno.test("pho без фото: только ответ", async () => {
+  await run(idle, "pho:p1", (sent) => {
+    assertEquals(sent.map((s) => s.method), ["answerCallbackQuery"]);
+  }, full());
+});
+
+Deno.test("ed: экран «ещё» со всеми действиями для этого растения", async () => {
+  await run(idle, "ed:p1", (sent, ws) => {
+    assertEquals(ws.length, 0);
+    const e = edits(sent);
+    assertEquals(e.length, 1);
+    assertEquals(e[0].body.text, T.moreWhat("фикус"));
+    assertEquals(buttons(e[0]), ["more:p1", "less:p1", "dg:p1", "rn:p1", "rmpick:p1", "mv:p1", "nph:p1", "del:p1", "p:p1"]);
+  }, full());
+});
+
+Deno.test("mv: выбор «дом или улица», каждая кнопка несёт id растения", async () => {
+  await run(idle, "mv:p1", (sent, ws) => {
+    assertEquals(ws.length, 0);
+    const e = edits(sent)[0];
+    assertEquals(e.body.text, "куда переехало?");
+    const bs = buttons(e);
+    assert(bs.length >= 2, String(bs));
+    for (const d of bs) assert(/^mvl:[a-z_]+:p1$/.test(d), d);
+  });
+});
+
+Deno.test("ph2: снова список кандидатов из сессии", async () => {
+  const candidates = [{ latin: "Ficus elastica", common: "фикус", confidence: 0.8 }, { latin: "Ficus lyrata", common: "лировидный", confidence: 0.1 }];
+  await run({ state: null, data: { candidates } }, "ph2", (sent, ws) => {
+    assertEquals(ws.length, 0);
+    const e = edits(sent)[0];
+    assertEquals(e.body.text, T.pickCandidate);
+    const bs = buttons(e);
+    assert(bs.includes("cand:0") && bs.includes("cand:1") && bs.includes("cand:x"), String(bs));
+  });
+});
+
+Deno.test("cand с номером вне списка: только ответ, сессия не трогается", async () => {
+  await run({ state: null, data: { candidates: [{ latin: "Ficus", common: "фикус" }] } }, "cand:5", (sent, ws) => {
+    assertEquals(sent.map((s) => s.method), ["answerCallbackQuery"]);
+    assertEquals(ws.length, 0);
+  });
+});
