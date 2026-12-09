@@ -14,12 +14,16 @@ Deno.test("день / дня / дней", () => {
 Deno.test("родительный падеж имени: алисы, ариши", () => {
   assertEquals(gen("алиса"), "алисы");
   assertEquals(gen("ариша"), "ариши");
+  assertEquals(gen("соня"), "сони");
+  assertEquals(gen("мария"), "марии");
   assertEquals(gen("flatmate"), "flatmate");
 });
 
 Deno.test("дательный падеж имени: алисе, арише", () => {
   assertEquals(dat("алиса"), "алисе");
   assertEquals(dat("ариша"), "арише");
+  assertEquals(dat("соня"), "соне");
+  assertEquals(dat("мария"), "марии");
   assertEquals(dat("flatmate"), "flatmate");
 });
 
