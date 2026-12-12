@@ -27,3 +27,21 @@ jobs:
         # ALLOWED_TELEGRAM_IDS — для handlers_test.ts: authorize в db.ts читает список, тест ставит свой и убирает
         # TELEGRAM_WEBHOOK_SECRET и CRON_SECRET — для index_test.ts: тест ставит пустышки, index.ts читает их при загрузке
         run: deno test --allow-env=TELEGRAM_BOT_TOKEN,PLANTNET_API_KEY,ANTHROPIC_API_KEY,CLAUDE_MODEL,SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,ALLOWED_TELEGRAM_IDS,TELEGRAM_WEBHOOK_SECRET,CRON_SECRET --allow-read=.,../../migrations
+
+  # второй бот в этом репозитории (supabase/functions/home, слит в PR #7):
+  # до этого его не проверял никто. ключи читаются при загрузке модулей,
+  # значения не нужны, поэтому --allow-env без списка; сети тесты не трогают.
+  check-home:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/functions/home
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: deno check
+        run: deno check index.ts
+      - name: deno test
+        run: deno test --allow-env

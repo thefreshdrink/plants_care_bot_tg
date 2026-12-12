@@ -18,11 +18,12 @@ export const plural = (k: number, one: string, few: string, many: string) => {
 };
 export const days = (k: number) => `${k} ${plural(k, "день", "дня", "дней")}`;
 
-// родительный падеж для «алисы не было»: алиса -> алисы, арина -> арины
-export const gen = (name: string) => (/[ая]$/.test(name) ? name.slice(0, -1) + (/[гкхжчшщ]а$/.test(name) ? "и" : "ы") : name);
+// родительный падеж для «алисы не было»: алиса -> алисы, арина -> арины,
+// ариша -> ариши, соня -> сони, мария -> марии
+export const gen = (name: string) => (/[ая]$/.test(name) ? name.slice(0, -1) + (/([гкхжчшщ]а|я)$/.test(name) ? "и" : "ы") : name);
 
-// дательный для «переведи алисе»: алиса -> алисе
-export const dat = (name: string) => (/[ая]$/.test(name) ? name.slice(0, -1) + "е" : name);
+// дательный для «переведи алисе»: алиса -> алисе, соня -> соне, мария -> марии
+export const dat = (name: string) => (/[ая]$/.test(name) ? name.slice(0, -1) + (/ия$/.test(name) ? "и" : "е") : name);
 
 // сумма соседки: со знаком ≈, если счет делится пополам с точностью до цента (€39,99 -> ≈€20,00)
 const amt = (sum: number, approx = false) => `${approx ? "≈" : ""}${eur(sum)}`;

@@ -103,3 +103,14 @@ export function awayDaysIn(a: Absence, periodStart: string, periodEnd: string): 
   const toExcl = a.end_date < addDays(periodEnd, 1) ? a.end_date : addDays(periodEnd, 1);
   return Math.max(0, daysBetween(from, toExcl));
 }
+
+// доля соседки «примерно»: счёт пополам, а суммы отличаются на цент.
+// вынесено из bills.ts как есть (бэклог 58), чтобы тестировать без базы
+export function isApprox(
+  bill: { amount_eur: number; shared_amount_eur: number | null; split_note: string | null },
+  fmSum: number,
+): boolean {
+  if (bill.split_note) return false;
+  const diff = Math.abs(cents((bill.shared_amount_eur ?? bill.amount_eur) - fmSum) - fmSum);
+  return diff >= 0.005 && diff <= 0.011;
+}
