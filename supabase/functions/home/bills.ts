@@ -2,7 +2,7 @@
 import * as D from "./db.ts";
 import type { Bill, Member } from "./db.ts";
 import { b, edit, Keyboard, send, sendDocument } from "./telegram.ts";
-import { cents, localDate, splitByDays, splitEqual } from "./money.ts";
+import { cents, isApprox, localDate, splitByDays, splitEqual } from "./money.ts";
 import { T } from "./texts.ts";
 
 // поставщики, у которых дележ по дням присутствия
@@ -35,12 +35,8 @@ export async function computeSplit(bill: Bill, p: People): Promise<{ flatmate: n
   return { flatmate: s.flatmate, owner: s.owner, note: null };
 }
 
-// доля соседки «примерно»: счет пополам, а суммы отличаются на цент
-export function isApprox(bill: Bill, fmSum: number): boolean {
-  if (bill.split_note) return false;
-  const diff = Math.abs(cents((bill.shared_amount_eur ?? bill.amount_eur) - fmSum) - fmSum);
-  return diff >= 0.005 && diff <= 0.011;
-}
+// доля соседки «примерно» — чистая функция в money.ts (её проверяют тесты)
+export { isApprox } from "./money.ts";
 
 // текст сообщения о счёте. меняется по мере того, как счёт проходит шаги
 export async function billText(bill: Bill, p: People): Promise<string> {
