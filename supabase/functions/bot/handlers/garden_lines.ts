@@ -3,16 +3,12 @@
 import type { Plant } from "../db.ts";
 import type { WaterStatus } from "../watering.ts";
 import { days } from "../texts.ts";
-import { roomOf } from "./names.ts";
+import { byRoom } from "./names.ts";
 
-// комнаты в стабильном порядке: как растения легли в базу
+// комнаты в стабильном порядке: как растения легли в базу.
+// порядок берём у byRoom (names.ts), чтобы сад, сводка и /week не разошлись
 export function roomsOf(ps: Plant[]): string[] {
-  const out: string[] = [];
-  for (const p of ps) {
-    const r = roomOf(p);
-    if (!out.includes(r)) out.push(r);
-  }
-  return out;
+  return byRoom(ps.map((p) => ({ p }))).map(([room]) => room);
 }
 
 export const whenShort = (st: WaterStatus) =>
