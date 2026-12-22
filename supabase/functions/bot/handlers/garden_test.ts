@@ -100,9 +100,6 @@ const plant = (id: string, room: string, wateredDaysAgo: number): Plant => ({
   archived: false, created_at: "2025-01-01T00:00:00Z",
 });
 
-const datas = (s: Sent) =>
-  (s.body.reply_markup?.inline_keyboard ?? []).flat().map((x: { callback_data: string }) => x.callback_data);
-
 const btns = (s: Sent) =>
   (s.body.reply_markup?.inline_keyboard ?? []).map((row: { text: string; callback_data: string }[]) =>
     row.map((x) => `${x.text}|${x.callback_data}`));

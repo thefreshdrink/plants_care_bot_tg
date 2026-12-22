@@ -1,5 +1,5 @@
 // тесты логики полива: deno test supabase/functions/bot/watering_test.ts
-import { assert, assertAlmostEquals, assertEquals } from "jsr:@std/assert@1";
+import { assertAlmostEquals, assertEquals } from "jsr:@std/assert@1";
 import { addDays, ET0_REF, PlantLike, projectWaterDays, waterStatus } from "./watering.ts";
 import type { Day, Weather } from "./weather.ts";
 
