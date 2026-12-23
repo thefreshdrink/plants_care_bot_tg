@@ -81,8 +81,9 @@ function clock(iso: string) {
   class Fake extends RealDate {
     // deno-lint-ignore no-explicit-any
     constructor(...a: any[]) {
+      // один вызов super: без аргументов — заданный момент
       // deno-lint-ignore no-explicit-any
-      if (a.length) super(...(a as [any])); else super(iso);
+      super(...((a.length ? a : [iso]) as [any]));
     }
     static override now() { return new RealDate(iso).getTime(); }
   }
