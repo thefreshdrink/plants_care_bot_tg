@@ -19,7 +19,10 @@ export function b(text: string, data: string, style?: Style, icon?: string, shor
   return btn;
 }
 
-export async function tg<T = any>(method: string, body: Record<string, any> = {}, retry = false): Promise<T> {
+// T по умолчанию any нарочно: вызовы без типа (tg("sendMessage", ...)) читают
+// поля ответа как есть; тело запроса при этом типизировано как unknown
+// deno-lint-ignore no-explicit-any
+export async function tg<T = any>(method: string, body: Record<string, unknown> = {}, retry = false): Promise<T> {
   const res = await fetch(`${API}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -40,8 +43,12 @@ export async function tg<T = any>(method: string, body: Record<string, any> = {}
   return j.result;
 }
 
-function plainMarkup(m: any): any {
-  const strip = (rows: any[][]) => rows.map((r) => r.map(({ style: _s, icon_custom_emoji_id: _i, ...rest }) => rest));
+type Rows = Record<string, unknown>[][];
+type Markup = { inline_keyboard?: Rows; keyboard?: Rows };
+
+function plainMarkup(raw: unknown): unknown {
+  const m = raw as Markup | undefined;
+  const strip = (rows: Rows) => rows.map((r) => r.map(({ style: _s, icon_custom_emoji_id: _i, ...rest }) => rest));
   if (m?.inline_keyboard) return { ...m, inline_keyboard: strip(m.inline_keyboard) };
   if (m?.keyboard) return { ...m, keyboard: strip(m.keyboard) };
   return m;

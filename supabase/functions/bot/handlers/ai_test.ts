@@ -91,6 +91,8 @@ type Call = { url: string; method: string; body: any };
 async function withNet(answer: string[], f: (calls: Call[]) => Promise<void>) {
   const calls: Call[] = [];
   const orig = globalThis.fetch;
+  // fetch обязан вернуть Promise, поэтому async без await здесь нарочно
+  // deno-lint-ignore require-await
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     let body: any = null;

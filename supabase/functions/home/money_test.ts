@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { eur, parseAmount, parseDate, splitByDays, splitEqual } from "./money.ts";
+import { eur, isApprox, parseAmount, parseDate, splitByDays, splitEqual } from "./money.ts";
 
 Deno.test("формат суммы", () => {
   assertEquals(eur(62.4), "€62,40");
@@ -70,4 +70,16 @@ Deno.test("падежи имён", () => {
   assertEquals(gen("алиса"), "алисы");
   assertEquals(gen("арина"), "арины");
   assertEquals(dat("алиса"), "алисе");
+});
+
+Deno.test("доля «примерно»: только когда половины расходятся на цент", () => {
+  const bill = (amount: number, shared: number | null = null, note: string | null = null) =>
+    ({ amount_eur: amount, shared_amount_eur: shared, split_note: note });
+  assertEquals(isApprox(bill(25), 12.5), false); // ровно пополам
+  assertEquals(isApprox(bill(25.01), 12.51), true); // 12,50 и 12,51
+  assertEquals(isApprox(bill(25.01), 12.5), true); // 12,51 и 12,50
+  assertEquals(isApprox(bill(25.03), 12.5), false); // разница три цента — не «примерно»
+  assertEquals(isApprox(bill(99, 25.01), 12.51), true); // считается от общей части, не от всего счёта
+  assertEquals(isApprox(bill(99, 25), 12.5), false);
+  assertEquals(isApprox(bill(25.01, null, "алиса не было 5 дней"), 12.51), false); // дележ по дням — не «примерно»
 });
