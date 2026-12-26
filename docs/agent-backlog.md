@@ -1069,3 +1069,15 @@
   Проверено: deno 2.9.10 (из npm), `deno check index.ts` чисто, `deno test`
   у bot 298 из 298 (assert — локальная заглушка, jsr.io из песочницы закрыт;
   настоящий прогон — GitHub на pull request). Не деплоилось.
+- [x] 72. `async` без `await` (deno lint `require-await`, продолжение 71).
+  Взято утренней сменой 2026-12-26 (открытые 18 и 25 ждут Алису). В
+  `handlers/settings.ts` (`settings`, `iconsMenu`) и `handlers/digest.ts`
+  (`digestUpdateKeyboard`) стоит `return await` вместо `return`: функции
+  остаются `async`, ошибка по-прежнему приходит как отклонённый Promise,
+  поведение то же. В заглушке `fetch` в `handlers/ai_test.ts` `async` нужен
+  ради Promise — оставлен с `deno-lint-ignore` и комментарием. `deno lint`
+  у bot: `require-await` больше нет, всего 112 замечаний (73 `any`, 39
+  импортов `jsr:` в файле). Проверено: deno 2.9.10 (из npm), `deno check
+  index.ts` чисто, `deno test` у bot 298 из 298 (assert — локальная заглушка,
+  jsr.io из песочницы закрыт; настоящий прогон — GitHub на pull request).
+  Не деплоилось.

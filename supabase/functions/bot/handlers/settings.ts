@@ -8,11 +8,11 @@ import { hoursKeyboard, iconsKeyboard } from "./settings_keyboard.ts";
 // ---------- настройки
 
 export async function settings(u: User, chat: number) {
-  return send(chat, T.settings(u.digest_hour), hoursKeyboard(u.digest_hour));
+  return await send(chat, T.settings(u.digest_hour), hoursKeyboard(u.digest_hour));
 }
 
 // ---------- иконки кнопок
 
 export async function iconsMenu(chat: number, head?: string) {
-  return send(chat, head ? `${head}\n\n${T.iconsIntro}` : T.iconsIntro, iconsKeyboard());
+  return await send(chat, head ? `${head}\n\n${T.iconsIntro}` : T.iconsIntro, iconsKeyboard());
 }

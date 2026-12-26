@@ -87,5 +87,5 @@ export async function digest(u: User, chat: number, manual: boolean, evening = f
 // убираем нажатую кнопку из дайджеста, чтобы было видно, что осталось
 export async function digestUpdateKeyboard(cb: any, chat: number, mid: number, pressed: string, alsoRemove: string[]) {
   const old: Keyboard = cb.message.reply_markup?.inline_keyboard ?? [];
-  return editKeyboard(chat, mid, keyboardAfterPress(old, pressed, alsoRemove));
+  return await editKeyboard(chat, mid, keyboardAfterPress(old, pressed, alsoRemove));
 }
